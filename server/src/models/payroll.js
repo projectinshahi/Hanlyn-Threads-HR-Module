@@ -87,7 +87,8 @@ const adjustment = new Schema({
   amount: { type: Number, required: true }, // negative only for 'Arrears / Correction'
   description: { type: String, required: true }, remarks: { type: String, default: '' },
   status: { type: String, enum: ADJUSTMENT_STATUSES, required: true },
-  createdBy: { type: String, required: true }, createdAt: { type: Date, required: true },
+  createdBy: { type: String, required: true }, createdById: { type: String, default: null }, createdAt: { type: Date, required: true },
+  updatedById: { type: String, default: null }, // last editor; neither of the two may approve it
   history: { type: [sub({ at: Date, by: String, what: String })], default: [] },
 });
 adjustment.index({ month: 1, employeeId: 1, status: 1 });

@@ -91,7 +91,7 @@ Permission levels: `–` none, `V` view, `E` view and change. These are the defa
 | `payRun` | Processing, Calculation, Overtime, Adjustments | E | E | E | V | – | – |
 | `payApprove` | Approve payroll | E | – | – | E | – | – |
 | `payslips` | Payslips | E | E | E | – | – | – |
-| `payReports` | Payroll Reports (`E` = export) | E | V | E | E | – | V |
+| `payReports` | Payroll Reports (`E` = export) | E | V | E | E | – | – |
 | `paySettings` | Payroll Settings | E | V | E | – | – | – |
 
 In the endpoint tables, "`employees` E" means `requires('employees', 'edit')`; "any of" means `requiresAny(...)`; "signed in" means every role.
@@ -312,7 +312,7 @@ Notifications are read per user. They are filtered by the module they belong to 
 PayRecord {                                    // made only by payroll/engine.js
   employee: EmployeeRef & { joinDate }, month, salaryId, type, templateId, templateName,
   gross, basisDays, dailyRate, hourlyRate,
-  attendance: { calendarDays, workDays, present, half, paidLeave, unpaidLeave, absent, incomplete, incompletePending,
+  attendance: { calendarDays, workDays, present, half, halfOff, paidLeave, unpaidLeave, absent, incomplete, incompletePending,
                 late, early, workHours, notJoined, upcoming, overtimePending },
   paidDays, earnings: PayLine[], deductions: PayLine[],
   overtimeHours, overtimeAmount, totalEarnings, totalDeductions, rounding, net,
@@ -326,7 +326,7 @@ Run          { month, status, generatedBy, generatedAt, calculatedAt, approvedBy
 Salary       { id, employeeId, effectiveFrom, type, templateId, gross, daily, hourly, otEligible, otMultiplier, paymentMethod,
                bank, accountLast4, ifscMasked, bankMasked, pf, esi, pt, status, reason, changedBy, changedAt }
 Template     { id, name, type, appliesTo, components: [{ code, name, basis, value }], employees }
-Adjustment   { id, employee: EmployeeRef, month, type, kind: "earn"|"ded", amount, description, remarks, status, createdBy, createdAt, locked,
+Adjustment   { id, employee: EmployeeRef, month, type, kind: "earn"|"ded", amount, description, remarks, status, createdBy, createdAt, locked, canApprove,
                history: [{ at, by, what }] }
 OvertimeRow  { employee: EmployeeRef, date, holiday, exit, potentialHours, approvedHours, multiplier, hourlyRate, amount, status, remarks }
 ```
@@ -343,7 +343,7 @@ OvertimeRow  { employee: EmployeeRef, date, holiday, exit, potentialHours, appro
 | GET `/payroll/salaries/:employeeId` | `paySetup` V | | `{ employee, current: Salary\|null, upcoming, history: Salary[], breakdown: PayLine[], dailyRate, hourlyRate, latest: PayRecord\|null, defaults, earliestMonth, lockedUpTo, payroll: [{ month, status, totalEarnings, totalDeductions, net }] }` |
 | POST `/payroll/salaries/:employeeId` | `paySetup` E | `Salary` fields plus `accountNumber`, `ifsc` | 201 `Salary`. Always a new row; only the last 4 digits are kept. 409 `MONTH_LOCKED` |
 | POST `/payroll/salaries/:employeeId/preview` | `paySetup` V | `{ type, templateId, gross, daily, hourly, otMultiplier }` | `{ lines, dailyRate, hourlyRate, overtimeRate, error }` |
-| GET `/payroll/runs/:month` | `payRun` V | | `{ run: Run\|null, status, totals, rows: PayRecord[], missing: EmployeeRef[], pendingAdjustments, duplicates, unusual, eligible }` |
+| GET `/payroll/runs/:month` | `payRun` V | | `{ run: Run\|null, status, totals, rows: PayRecord[], missing: EmployeeRef[], leftOut: EmployeeRef[], pendingAdjustments, duplicates, unusual, eligible }` |
 | POST `/payroll/runs/:month/generate` | `payRun` E | | 201, the same. 409 `ALREADY_GENERATED` |
 | POST `/payroll/runs/:month/recalculate` | `payRun` E | | the same. From Draft or Calculated |
 | POST `/payroll/runs/:month/submit` | `payRun` E | | the same → Under Review |
@@ -361,7 +361,7 @@ OvertimeRow  { employee: EmployeeRef, date, holiday, exit, potentialHours, appro
 | POST `/payroll/overtime/approve` | `payRun` E | `{ month, items: [{ employeeId, date }] }` | `{ approved, hours }`, full potential hours |
 | GET `/payroll/adjustments` | `payRun` V | | `{ rows: Adjustment[] }` |
 | POST `/payroll/adjustments` · PUT `/payroll/adjustments/:id` | `payRun` E | `{ employeeId, month, type, amount, description, remarks, status: "Draft"\|"Pending Approval", confirmed }` | 201 / 200 `Adjustment`. `confirmed` is required for Unpaid Leave and Attendance Adjustment. 409 `MONTH_LOCKED` |
-| POST `/payroll/adjustments/:id/decide` | `payRun` E | `{ status: "Approved"\|"Rejected" }` | `Adjustment` |
+| POST `/payroll/adjustments/:id/decide` | `payRun` E | `{ status: "Approved"\|"Rejected" }` | `Adjustment`. 409 `SAME_PERSON` when approving your own |
 | GET `/payroll/payslips` `?month` | `payslips` V | | `{ month, status, rows: PayRecord[] }`, frozen records only |
 | GET `/payroll/payslips/:month/:employeeId` | `payslips` V | | `{ record: PayRecord, statutoryConfigured, period: { from, to } }`. 409 `NOT_PROCESSED` |
 | POST `/payroll/payslips/:month` | `payslips` E | `{ employeeId? }`, all when missing | `{ generated }`. Run must be approved |
@@ -457,12 +457,14 @@ Deliberate, because data now lives on a shared server:
 7. An approved payroll is only reachable through Under Review.
 8. The notification category tick boxes in Settings → Alerts did nothing in the prototype. They are shown ticked and disabled.
 
-**Waiting for the owner's decision.** Until decided, parts follow the prototype:
+**Decided by the owner.** These replace the prototype's behaviour:
 
-| # | Prototype behaviour | Proposed |
-|---|---|---|
-| Q1 | A half day worked on a holiday or weekly off costs a monthly employee half a day's pay | No deduction: the day was not due |
-| Q2 | When deductions exceed earnings, net is ₹0 and the text says the balance is carried forward, but nothing carries it | Say "balance not recovered" and let HR raise an adjustment |
-| Q3 | Someone deactivated during a month disappears from that month's payroll, including days worked | Warn on the payroll screen; add a leaving date later |
-| Q4 | The person who creates an adjustment can also approve it | Require a second person |
-| Q5 | The Read-only role can see each person's pay in Payroll Reports | Set `payReports` to none for Read-only |
+| # | Rule |
+|---|---|
+| Q1 | A `Half Day` on a weekly off or holiday costs a monthly or contract employee **nothing**. It still counts in `attendance.half`, and is also counted in `attendance.halfOff`; the deduction and `paidDays` use `half - halfOff`. Daily wage staff are still paid half a day for it |
+| Q2 | When deductions exceed earnings the flag reads "Deductions exceed earnings — net capped at ₹0; ₹X not recovered", with the real amount. HR can raise an adjustment. Nothing is carried automatically |
+| Q3 | `GET /payroll/runs/:month` returns `leftOut`: inactive employees who attended at least one day that month and have no frozen record. The payroll screen shows them as a warning. No leaving date yet |
+| Q4 | Whoever created or last edited an adjustment cannot approve it: 409 `SAME_PERSON`. They may still reject it. Compare user IDs (`createdById`, `updatedById`), never names; a role preview does not change who the person is. This includes corrections, and the button is hidden with an explanation when `canApprove` is false |
+| Q5 | Read-only has no access to Payroll Reports by default |
+
+Where Q1 or Q2 changes a figure or text in `golden-payroll.json`, the test must name the affected employees and show that nothing else differs.

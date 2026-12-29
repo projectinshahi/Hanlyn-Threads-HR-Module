@@ -20,7 +20,7 @@ export const defaultPermissions = () => ({
   'Payroll Admin': role({ dashboard: 'view', employees: 'view', attendance: 'view', reports: 'view', notifications: 'view', payroll: 'view', paySetup: 'view', payRun: 'edit', payslips: 'edit', payReports: 'edit', paySettings: 'edit' }),
   Management: role({ dashboard: 'view', live: 'view', employees: 'view', departments: 'view', attendance: 'view', machines: 'view', areas: 'view', reports: 'edit', notifications: 'view', payroll: 'view', payRun: 'view', payApprove: 'edit', payReports: 'edit' }),
   'Department Manager': role({ dashboard: 'view', live: 'view', employees: 'view', attendance: 'view', reports: 'edit', notifications: 'view' }),
-  'Read-only User': role({ dashboard: 'view', live: 'view', attendance: 'view', reports: 'view', payReports: 'view' }),
+  'Read-only User': role({ dashboard: 'view', live: 'view', attendance: 'view', reports: 'view' }),
 });
 
 /** level 'view' is satisfied by view or edit; 'edit' only by edit. */
