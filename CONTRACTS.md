@@ -417,7 +417,7 @@ Rules: every route has an access check, also when the menu hides it. Every chang
 - `components/index.js`: `Table Modal useModal toast Chart ExportButtons PageHead Card Kpi Badge StatusBadge PresenceBadge EventBadge Person Avatar Field Button IconButton Tabs Segmented Note Empty Loaded KeyValues Mini Bar Ring Legend Select SearchInput DateInput DepartmentSelect AreaSelect CategorySelect …`. Usage is in the comment above each one.
 - `app/AppContext.jsx`: `useApp()` → bootstrap data, `can()`, `departmentName()`, `areaName()`, `machineName()`; `useNow()`.
 - `lib/query.js`: `useApi(path, params, options)`, `useAction(fn, { success })`. Live screens pass `{ refetchInterval: LIVE_MS }`.
-- `lib/useFilters.js`: filters live in the address, so links can open a page already filtered. Names are fixed: `date from to month department category status q area employee tab`.
+- `lib/useFilters.js`: filters live in the address, so links can open a page already filtered. Names are fixed: `date from to month department designation category status q area employee tab`.
 - `app/crumb.js`: detail pages call `useCrumb(name)`.
 - Style with the prototype's class names in `styles/theme.css`. Colours come from CSS variables so both themes work. Text and values are rendered by React, never as raw HTML.
 
