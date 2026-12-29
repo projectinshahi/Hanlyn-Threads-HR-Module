@@ -40,4 +40,4 @@ Tests use their own temporary databases and never touch `mrg_attendance`.
 
 ## Before real use
 
-Set `NODE_ENV=production`, `DEMO_MODE=false` and long random values for `JWT_SECRET` and `SECRETS_KEY`, and serve over HTTPS. PF, ESI and professional tax are off and unverified: confirm the current rules with an accountant before enabling them.
+Set `NODE_ENV=production`, `DEMO_MODE=false` and long random values for `JWT_SECRET` and `SECRETS_KEY`, and serve over HTTPS. Behind a reverse proxy, also set `TRUST_PROXY=1`. PF, ESI and professional tax are off and unverified: confirm the current rules with an accountant before enabling them.

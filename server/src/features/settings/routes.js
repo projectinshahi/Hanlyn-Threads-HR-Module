@@ -11,6 +11,7 @@ import { getRules } from '../../core/settings.js';
 import { parse, z, zDate } from '../../core/validate.js';
 import { windowStart } from '../../seed/generate.js';
 import { seedDatabase } from '../../seed/index.js';
+import { breakDeduction } from '../attendance/engine.js';
 import { getSummaries } from '../attendance/service.js';
 import { demoOn } from './demo.js';
 
@@ -20,6 +21,9 @@ const edit = requires('settings', 'edit');
 const RULE_KEYS = [...Object.keys(DEFAULT_RULES), 'weeklyOff', 'holidays'];
 const pick = (saved) => Object.fromEntries(RULE_KEYS.map((k) => [k, saved[k]]));
 const readRules = async () => pick(await getRules());
+
+/** Net minutes of the worked example on the screen: 8 hours inside, 1 hour outside. */
+const exampleNet = (rules) => 480 - breakDeduction(480, 60, rules);
 
 /** Late arrivals today with the rules as they are now. */
 async function lateToday(req) {
@@ -37,10 +41,10 @@ async function saveRules(update) {
 
 router.get('/', requires('settings'), async (req, res) => {
   const [rules, late] = await Promise.all([readRules(), lateToday(req)]);
-  if (!demoOn()) return res.json({ rules, lateToday: late, demo: { on: false, employees: 0, days: 0, punches: 0, auditEntries: 0 } });
+  if (!demoOn()) return res.json({ rules, lateToday: late, exampleNet: exampleNet(rules), demo: { on: false, employees: 0, days: 0, punches: 0, auditEntries: 0 } });
   const [employees, punches, auditEntries] = await Promise.all([Employee.countDocuments(), SimulatedPunch.countDocuments(), AuditLog.countDocuments()]);
   const { date } = clock.now();
-  return res.json({ rules, lateToday: late, demo: { on: true, employees, days: diffDays(date, windowStart(date)) + 1, punches, auditEntries } });
+  return res.json({ rules, lateToday: late, exampleNet: exampleNet(rules), demo: { on: true, employees, days: diffDays(date, windowStart(date)) + 1, punches, auditEntries } });
 });
 
 const number = (min, max, message) => z.number(message).min(min, message).max(max, message);

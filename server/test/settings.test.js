@@ -27,6 +27,10 @@ describe('settings', () => {
     expect(body.rules).toEqual(g.rules); expect(body.lateToday).toBe(24);
     expect(body.demo).toEqual({ on: true, employees: 252, days: 59, punches: g.eventCount, auditEntries: await AuditLog.countDocuments() });
   });
+  it.each([[{}, 420], [{ breakMode: 'outside' }, 480], [{ breakAfter: 8 }, 480], [{ breakMode: 'outside', breakMin: 90 }, 450]])('worked example with %j', async (change, net) => {
+    const hr = await as('hr'); await hr.put('/settings/rules').send({ ...RULES, ...change }).expect(200); expect((await hr.get('/settings').expect(200)).body.exampleNet).toBe(net);
+    await hr.post('/settings/rules/reset').expect(200);
+  });
   it('saves rules and lists what changed', async () => {
     const hr = await as('hr'); const res = await hr.put('/settings/rules').send({ ...RULES, grace: 15, breakMode: 'outside', staleMin: 99, holidays: [] }).expect(200);
     expect(res.body).toMatchObject({ rules: { grace: 15, breakMode: 'outside', staleMin: 30, weeklyOff: [0] }, lateBefore: expect.any(Number), lateAfter: expect.any(Number) }); expect(res.body.rules.holidays).toHaveLength(6);

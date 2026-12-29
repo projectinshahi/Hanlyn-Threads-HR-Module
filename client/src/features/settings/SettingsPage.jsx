@@ -13,6 +13,6 @@ export default function SettingsPage() {
   return <Loaded query={settings}>{(data) => {
     const tabs = TABS.filter(([k]) => k !== 'demo' || data.demo.on); const [key, , Tab] = tabs.find(([k]) => k === f.tab) || tabs[0];
     return <><PageHead title="Settings" text={`Attendance rules, holidays${data.demo.on ? ', alert thresholds and demo controls' : ' and alert thresholds'}.`} />
-      <Tabs style={{ flexWrap: 'wrap' }} items={tabs.map(([k, l]) => [k, l])} value={key} onChange={(tab) => setF({ tab })} /><Tab key={JSON.stringify(data.rules)} {...data} /></>;
+      <Tabs items={tabs.map(([k, l]) => [k, l])} value={key} onChange={(tab) => setF({ tab })} /><Tab key={JSON.stringify(data.rules)} {...data} /></>;
   }}</Loaded>;
 }

@@ -5,7 +5,7 @@ import { bootstrapFor, fail, renderPage } from '../../test/render.jsx';
 import SettingsPage from './SettingsPage.jsx';
 
 const rules = { ...DEFAULT_RULES, weeklyOff: [0], holidays: [{ date: '2026-12-25', name: 'Christmas' }, { date: '2026-01-26', name: 'Republic Day' }] };
-const demo = { on: true, employees: 252, days: 59, punches: 44306, auditEntries: 12 }; const settings = { rules, lateToday: 24, demo };
+const demo = { on: true, employees: 252, days: 59, punches: 44306, auditEntries: 12 }; const settings = { rules, lateToday: 24, exampleNet: 420, demo };
 const show = (tab, routes, extra) => renderPage(<SettingsPage />, { path: `/settings?tab=${tab}`, routes: { 'GET /settings': settings, ...routes }, ...extra });
 
 describe('settings', () => {
@@ -15,8 +15,8 @@ describe('settings', () => {
     ok = true; fireEvent.change(grace, { target: { value: '15' } }); fireEvent.click(screen.getByText('Save rules')); await screen.findByText('Rules saved · late arrivals today 24 → 20');
     const sent = calls.filter((c) => c.method === 'PUT').map((c) => c.body); expect(sent[0].grace).toBeNull(); expect(sent[1]).toMatchObject({ grace: 15, fullDay: 8, start: '09:00', breakMode: 'fixed' }); screen.getByText('7h 00m');
   });
-  it.each([[{ breakMode: 'outside' }, '8h 00m'], [{ breakAfter: 8 }, '8h 00m'], [{ breakMode: 'outside', breakMin: 90 }, '7h 30m']])('worked example with %j', async (change, net) => {
-    show('rules', { 'GET /settings': { ...settings, rules: { ...rules, ...change } } }); expect((await screen.findByText('Net working hours')).parentElement.textContent).toContain(net);
+  it('shows the worked example the server calculated', async () => {
+    show('rules', { 'GET /settings': { ...settings, exampleNet: 450 } }); expect((await screen.findByText('Net working hours')).parentElement.textContent).toContain('7h 30m');
   });
   it('edits weekly off and holidays', async () => {
     const { calls } = show('hol', { 'PUT /settings/weekly-off': { rules }, 'POST /settings/holidays': fail(409, { code: 'DUPLICATE', message: 'A holiday already exists on that date' }), 'DELETE /settings/holidays/2026-12-25': { rules } });

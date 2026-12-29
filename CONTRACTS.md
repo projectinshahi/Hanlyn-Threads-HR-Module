@@ -58,7 +58,7 @@ Only the client turns these into text, using `@mrg/shared`: `fmtDate` → `29 De
 | 403 | `FORBIDDEN` | The role lacks the permission |
 | 403 | `PASSWORD_CHANGE_REQUIRED` | A temporary password must be replaced first |
 | 404 | `NOT_FOUND` | Missing **or outside the caller's department** — deliberately the same answer |
-| 409 | `CONFLICT`, `DUPLICATE`, or a specific code listed with the endpoint | The current state does not allow it |
+| 409 | `CONFLICT`, `DUPLICATE`, or a specific code listed with the endpoint | The current state does not allow it. A value that must be unique but is taken is always `DUPLICATE`, with `fields` when it belongs to a form field |
 | 429 | `TOO_MANY_ATTEMPTS` | Too many failed sign-ins |
 
 ## 3. Signing in, roles and scope
@@ -225,15 +225,15 @@ All paths start with `/api`. `?a&b` lists optional query filters. Text rules for
 | POST `/users` | `users` E | `{ name, email, role, department, areas, status, password }` | 201 `User`; `mustChangePassword` is true |
 | PUT `/users/:id` | `users` E | the same without `password` | `User` |
 | PATCH `/users/:id/status` | `users` E | `{ status }` | `User`. 409 `SELF` on yourself |
-| POST `/users/:id/reset-password` | `users` E | | `{ temporaryPassword }`, random, shown once |
+| POST `/users/:id/reset-password` | `users` E | | `{ temporaryPassword }`, random, shown once. 409 `SELF` on yourself |
 | GET `/permissions` | `users` V | | `{ roles: { [role]: { [module]: "none"\|"view"\|"edit" } } }` |
 | PATCH `/permissions` | `users` E | `{ role, module, level }` | the same. 409 `LOCKED` for Super Admin |
 | POST `/permissions/reset` | `users` E | | the same, back to defaults |
 | GET `/profile` | signed in | | `{ user, permissions, activity: AuditEntry[10] }` |
-| PUT `/profile/password` | signed in | `{ currentPassword, newPassword }` | `{ ok: true }` and a fresh cookie; other sessions end |
+| PUT `/profile/password` | signed in | `{ currentPassword, newPassword, remember? }` | `{ ok: true }` and a fresh cookie; other sessions end |
 | GET `/audit` `?from&to&module&user&q` | `audit` V | | `{ rows: AuditEntry[], modules: [], users: [], truncated }`, newest first, at most 5,000 |
 | POST `/audit/exports` | signed in | `{ module: "Reports"\|"Payroll Reports", title, format }` | `{ ok: true }`. Needs `reports` E or `payReports` E to match the module |
-| GET `/settings` | `settings` V | | `{ rules: Rules, lateToday, demo: { on, employees, days, punches, auditEntries } }` |
+| GET `/settings` | `settings` V | | `{ rules: Rules, lateToday, exampleNet, demo: { on, employees, days, punches, auditEntries } }` |
 | PUT `/settings/rules` | `settings` E | `Rules` without `staleMin`, `weeklyOff`, `holidays` | `{ rules, lateBefore, lateAfter }` |
 | POST `/settings/rules/reset` | `settings` E | | the same; weekly off and holidays stay |
 | PUT `/settings/weekly-off` | `settings` E | `{ days: [0] }`, at most 3 | `{ rules }` |
@@ -241,9 +241,13 @@ All paths start with `/api`. `?a&b` lists optional query filters. Text rules for
 | DELETE `/settings/holidays/:date` | `settings` E | | `{ rules }` |
 | PUT `/settings/alerts` | `settings` E | `{ staleMin }` | `{ rules }` |
 | POST `/settings/demo/clock-reset` | `settings` E, demo only | | `{ clock }` |
-| POST `/settings/demo/reset` | `settings` E, demo only | `{ confirm: "RESET" }` | `{ ok: true }`; clears the cookie. Runs `seedDatabase()` |
+| POST `/settings/demo/reset` | `settings` E, demo only | `{ confirm: "RESET" }` | `{ ok: true }`; signs everyone out. Runs `seedDatabase()` |
 
 `AuditEntry = { id, user, role, action, module, description, at, ip }`. There must always be one active Super Admin: breaking that gives 409 `LAST_ADMIN`. Outside demo mode the demo endpoints answer 404. A role preview cannot change anything its role could not.
+
+`exampleNet` = net minutes of the worked example on the Settings screen (8 hours inside, 1 outside), from `breakDeduction`.
+
+Someone with `users` E who is not a Super Admin gets 403 for: touching a Super Admin account or granting that role; changing their own role, department or their own role's permissions; restoring default permissions. Nobody can deactivate themselves (409 `SELF`). New passwords are at most 72 bytes, bcrypt's limit.
 
 ### B — Workforce
 

@@ -14,6 +14,7 @@ export const config = {
   secretsKey: env.SECRETS_KEY || DEV_SECRET,
   sessionHours: +(env.SESSION_HOURS || 8),
   demoMode: (env.DEMO_MODE ?? 'true') === 'true',
+  trustProxy: +(env.TRUST_PROXY || 0),
   clientOrigin: env.CLIENT_ORIGIN || 'http://localhost:5173',
 };
 if (config.production) {

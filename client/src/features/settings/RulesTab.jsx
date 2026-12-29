@@ -8,7 +8,7 @@ import { useAction } from '../../lib/query.js';
 const NUMBERS = ['grace', 'breakMin', 'fullDay', 'halfDay', 'breakAfter', 'earlyGrace'];
 
 /** The parent gives this a new key when the saved rules change, so the inputs start from the saved values. */
-export function RulesTab({ rules, lateToday }) {
+export function RulesTab({ rules, lateToday, exampleNet }) {
   const { can } = useApp(); const modal = useModal(); const edit = can('settings', 'edit');
   const [v, setV] = useState(() => Object.fromEntries(['start', 'end', 'breakMode', 'lateFrom', ...NUMBERS].map((k) => [k, String(rules[k])])));
   // An empty number becomes null, so the server answers with the message for that field instead of taking it as 0.
@@ -29,17 +29,14 @@ export function RulesTab({ rules, lateToday }) {
       <Field label="Late Arrival Rule — count late time from" error={errors.lateFrom}>{(p) => <select {...p} {...props('lateFrom')}><option value="start">Shift start ({rules.start} → arrival)</option><option value="grace">End of grace period</option></select>}</Field>
       {number('earlyGrace', 'Early Departure Rule — tolerance (minutes)', 120)}
       {edit && <div className="fld full" style={{ flexDirection: 'row', gap: 8 }}><Button kind="pri" type="submit" icon="check" busy={save.isPending}>Save rules</Button><Button busy={restore.isPending} onClick={ask}>Restore defaults</Button></div>}</form></Card>
-    <Example rules={rules} lateToday={lateToday} /></div>;
+    <Example net={exampleNet} lateToday={lateToday} /></div>;
 }
 
-/** Break taken off a day of 8 hours inside with 1 hour outside, following the rule text of the form. */
-const exampleBreak = (r) => (8 <= r.breakAfter ? 0 : r.breakMode === 'fixed' ? r.breakMin : Math.max(0, r.breakMin - 60));
-
-function Example({ rules, lateToday }) {
+function Example({ net, lateToday }) {
   const punch = (time, direction, text) => <div className={`tli ${direction}`}><div className="r1"><time>{time}</time><EventBadge direction={direction} />{text}</div></div>;
   return <Card title="Time inside vs net working hours"><p className="muted" style={{ marginTop: 0 }}>Worked example with the current rules:</p>
     <div className="tl mb">{punch('09:00 AM', 'IN', 'First IN')}<div className="gap in">Inside · 4h 00m</div>{punch('01:00 PM', 'OUT', 'Exit for break')}<div className="gap out">Outside · 1h 00m</div>{punch('02:00 PM', 'IN', 'Return')}<div className="gap in">Inside · 4h 00m</div>{punch('06:00 PM', 'OUT', 'Final OUT')}</div>
-    <div className="stat4"><Mini label="Total time inside premises">8h 00m</Mini><Mini label="Net working hours">{fmtDur(480 - exampleBreak(rules))}</Mini></div>
+    <div className="stat4"><Mini label="Total time inside premises">8h 00m</Mini><Mini label="Net working hours">{fmtDur(net)}</Mini></div>
     <p className="muted sm">Both figures come only from valid IN→OUT pairs. If a pair is missing, the day is shown as an exception — no duration is invented.</p>
     <Note tone="orange" icon="clock">Late arrivals today with current rules: <b>{lateToday}</b>.</Note></Card>;
 }

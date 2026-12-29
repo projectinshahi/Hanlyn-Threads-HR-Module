@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import { config } from './core/config.js';
 import { authenticate, requireFreshPassword } from './core/auth.js';
 import { errorHandler, notFoundHandler } from './core/errors.js';
 import { bootstrapRouter } from './core/bootstrap.js';
@@ -31,6 +32,7 @@ const features = { auth, users, permissions, profile, audit, settings, employees
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy); // otherwise every visitor behind a proxy shares one address
   app.use(helmet({ contentSecurityPolicy: { directives: { 'style-src': ["'self'", "'unsafe-inline'"], 'img-src': ["'self'", 'data:', 'blob:'] } } }));
   app.use(express.json({ limit: '200kb' }));
   app.use(cookieParser());
