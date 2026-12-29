@@ -35,8 +35,8 @@ it('exports only with permission and records it', async () => {
   const { columns, rows } = save.mock.calls[0][1]; expect(rows.map((r) => columns.map((c) => c.value(r)))).toEqual([['MRG-EMP-001', 'Arjun Menon', 'Production', 'Tailor', 'Inside', '03:00 PM', '', 'Main Entrance', 'Main Gate', '0h 40m']]); expect(screen.queryByRole('button', { name: 'PDF' })).toBeNull();
   a.unmount(); renderPage(<LivePage />, { role: 'Read-only User', path: '/live', routes }); await screen.findByRole('table'); expect(screen.queryByRole('button', { name: 'CSV' })).toBeNull(); save.mockRestore();
 });
-it('tolerates a missing audit endpoint but shows real errors', async () => {
-  let answer = fail(404, { code: 'NOT_FOUND', message: 'No such endpoint' }); renderPage(<p>page</p>, { routes: { 'POST /audit/exports': () => answer } }); await screen.findByText('page');
+it('says when an export could not be written to the audit log', async () => {
+  let answer = { ok: true }; renderPage(<p>page</p>, { routes: { 'POST /audit/exports': () => answer } }); await screen.findByText('page');
   await act(() => recordExport('X', 'csv')); expect(screen.queryByText(/audit log/)).toBeNull(); answer = fail(500, { code: 'INTERNAL', message: 'Broken' }); await act(() => recordExport('X', 'csv')); screen.getByText(/not written to the audit log: Broken/);
 });
 it('shows one person from the day endpoint', async () => {

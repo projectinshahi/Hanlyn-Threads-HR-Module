@@ -1,17 +1,11 @@
 /** Attendance: every page in light, dark and on a phone, then the main flows. */
 import fs from 'node:fs';
-import { Employee, AttendanceReview, PunchEvent } from '../../server/src/models/index.js';
+import { AttendanceReview, PunchEvent } from '../../server/src/models/index.js';
 
 const PAGES = { daily: 'Daily Attendance', monthly: 'Monthly Attendance', calendar: 'Attendance Calendar', late: 'Late Arrivals', early: 'Early Departures', incomplete: 'Incomplete Punches' };
 const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const count = (p, selector) => p.locator(selector).count();
-/** The employee list belongs to part B. Until that is merged, answer in its place. */
-const withEmployeeList = async (page) => page.route('**/api/employees/options', async (route) => {
-  const real = await route.fetch(); if (real.ok()) return route.fulfill({ response: real });
-  const rows = (await Employee.find().sort('name').lean()).map((e) => ({ id: e._id, name: e.name, department: e.department, designation: e.designation, category: e.category, status: e.status }));
-  return route.fulfill({ json: { rows } });
-});
-const open = async (app, who, path, options) => { const page = await app.open(who, { ...options, path: '/profile' }); await withEmployeeList(page); await page.goto(app.url + path); await page.waitForLoadState('networkidle'); return page; };
+const open = async (app, who, path, options) => { const page = await app.open(who, { ...options, path: '/profile' }); await page.goto(app.url + path); await page.waitForLoadState('networkidle'); return page; };
 
 export default async function run(app, check) {
   for (const [look, options] of [['light', {}], ['dark', { dark: true }], ['phone', { mobile: true }]]) {

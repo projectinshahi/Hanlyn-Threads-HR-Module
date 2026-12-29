@@ -1,5 +1,5 @@
 /** The ten attendance reports. Each builder returns { columns, rows, chart, note? }; figures come from attendance/service.js and are only counted here. */
-import { ATTENDED, machineStatus } from '@mrg/shared';
+import { ATTENDED, hoursOf, machineStatus } from '@mrg/shared';
 import { getDayRecords, getEmployeeSummaries, getPunches, getReviews } from '../attendance/service.js';
 
 const RIGHT = ['duration', 'number', 'percent', 'money'];
@@ -37,7 +37,7 @@ async function employee(ctx) {
   const list = await records(ctx); const on = new Map(list.map((r) => [r.date, r]));
   return {
     columns: dailyColumns, rows: newestFirst(ctx, list).map((r) => dailyRow(ctx, r)),
-    chart: { type: 'bar', stacked: false, horizontal: false, labels: ctx.dates, sets: [{ label: 'Net hours', tone: 'blue', data: ctx.dates.map((d) => +((on.get(d)?.netMinutes ?? 0) / 60).toFixed(2)) }] },
+    chart: { type: 'bar', stacked: false, horizontal: false, labels: ctx.dates, sets: [{ label: 'Net hours', tone: 'blue', data: ctx.dates.map((d) => hoursOf(on.get(d)?.netMinutes ?? 0)) }] },
   };
 }
 

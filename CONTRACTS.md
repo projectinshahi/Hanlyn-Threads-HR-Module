@@ -391,10 +391,10 @@ It reads days from C's `getDayRecords()` and never works out attendance itself. 
 
 | Method and path | Access | Response and notes |
 |---|---|---|
-| GET `/dashboard` `?date&department&category` | `dashboard` V | `{ date, previousDate, now: { date, minute }, summary: Summary, previous: Summary\|null, live: Summary, previousInside: number\|null, history: Summary[7], insideSeries: number[], departments: [{ code, name, present, total, attendancePct }], machines: [{ id, name, areaId, role, status, employeesToday, punchesToday }], recent: (Punch & { employee })[10], people: PresenceRow[] }` |
+| GET `/dashboard` `?date&department&category` | `dashboard` V | `{ date, previousDate, now: { date, minute }, summary: Summary, previous: Summary\|null, live: Summary, previousInside: number\|null, history: Summary[7], insideSeries: number[], departments: [{ code, name, present, total, attendancePct }], machines: [{ id, name, areaId, role, status, employeesToday, punchesToday }], recent: (Punch & { employee })[10], people: PresenceRow[], lastReceivedAt, notSynced }` |
 | GET `/dashboard/trend` `?range=today\|7\|30\|custom&from&to&department&category` | `dashboard` V | `today`: `{ kind: "today", points: [{ minute, inside, arrived }], live: Summary }`; otherwise `{ kind: "days", days: Summary[] }`, working days only |
-| GET `/live` | `live` V | `{ now, total, counts: { inside, outside, verify }, areas: [{ id, name, inside }], lastReceivedAt, machinesOnline, machinesTotal, notSynced: Machine[], rows: PresenceRow[] }` |
-| GET `/reports/:id` `?from&to&department&employeeId&areaId` | `reports` V | `{ title, from, to, note, columns: [{ key, label, type, align }], rows: [{ key, ...values }], chart: { type, stacked, horizontal, labels, sets: [{ label, tone, data }] }\|null }`. `id`: `daily monthly employee dept late early hours occ machine inc`. 400 on `employeeId` when `employee` has none |
+| GET `/live` | `live` V | `{ now, total, counts: { inside, outside, verify }, areas: [{ id, name, inside }], lastReceivedAt, machinesOnline, machinesTotal, notSynced, rows: PresenceRow[] }`. `notSynced: [{ id, name, areaId, role, status, lastSyncedAt }]` |
+| GET `/reports/:id` `?from&to&department&employeeId&areaId` | `reports` V | `{ title, from, to, note, columns: [{ key, label, type, align, digits? }], rows: [{ key, ...values }], chart: { type, stacked, horizontal, labels, sets: [{ label, tone, data }] }\|null }`. `id`: `daily monthly employee dept late early hours occ machine inc`. 400 on `employeeId` when `employee` has none |
 | GET `/search` `?q` | signed in | `{ groups: [{ label, items: [{ kind, id, title, subtitle, link, date? }] }] }`. Each group needs its own module: employees, attendance, departments or employees, machines, attendance |
 
 `PresenceRow = { employee: EmployeeRef, state, status, since, lastOut, lastOutMachineId, lastEvent, delayed, punches, issue: { type, message }|null }`
@@ -447,7 +447,6 @@ Rules: every route has an access check, also when the menu hides it. Every chang
 - `npm run seed` fills an empty database for today; `-- --reset` replaces it. Core data comes from `server/src/seed`. Parts fill in their own hooks, run in this order: `integration/seed.js` (D), `audit/seed.js` (A), `notifications/seed.js` (D), `payroll/seed.js` (E). Each gets `{ today, now }`.
 - **Answer key.** `server/test/fixtures/golden-*.json` holds what the prototype's own code calculates on 2026-12-29 at 03:40 PM. Engines must reproduce it. Never edit these files; `npm run golden` recreates them.
 - `server/test/helpers.js`: `useDatabase()` gives each test file its own database at that moment; `await as('hr')` gives a signed-in caller. `client/src/test/render.jsx`: `renderPage()` with a fake server. `client/e2e/lib.mjs`: real Chrome.
-- No stand-in of the engine and no `StubPage` may remain after phase 2.
 - Each part tests at least: every endpoint for a role that may and a role that may not use it; department scope; validation; the figures against the answer key.
 
 ## 10. Differences from the prototype

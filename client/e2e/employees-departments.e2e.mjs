@@ -1,30 +1,14 @@
 /** Employees, employee profile and departments: three looks, no sideways scrolling, and the main flows. */
 import fs from 'node:fs';
-import { addDays } from '@mrg/shared';
 import { changed } from '../../server/src/core/bus.js';
-import { getDayRecord, getDayRecords, getEmployeeSummaries } from '../../server/src/features/attendance/service.js';
 import { Department, Employee } from '../../server/src/models/index.js';
 
 const TODAY = '2026-12-29'; const ID = 'MRG-EMP-003';
 const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const settle = (p) => p.waitForLoadState('networkidle');
 
-/** Until part C's endpoints are merged they answer 404. Then the same figures come from the service, in the contract's shape. */
-async function fillAttendance(page) {
-  const orElse = (build) => async (route) => { const r = await route.fetch(); if (r.status() !== 404) return route.fulfill({ response: r }); return route.fulfill({ json: await build(new URL(route.request().url())) }); };
-  const person = async (id) => { const e = await Employee.findById(id).lean(); return { id: e._id, name: e.name, department: e.department, designation: e.designation, category: e.category }; };
-  await page.route(/\/api\/attendance\/employee\//, orElse(async (u) => {
-    const id = u.pathname.split('/').pop(); const from = addDays(TODAY, 1 - Number(u.searchParams.get('days') || 30)); const employee = await person(id);
-    const rows = (await getDayRecords({ from, to: TODAY, employeeIds: [id], includeInactive: true })).reverse().map((r) => ({ ...r, employee, review: null }));
-    return { summary: (await getEmployeeSummaries({ from, to: TODAY, employeeIds: [id] }))[0], today: rows[0], rows };
-  }));
-  await page.route(/\/api\/attendance\/day\?/, orElse(async (u) => {
-    const id = u.searchParams.get('employeeId');
-    return { employee: await person(id), record: await getDayRecord(id, u.searchParams.get('date')), review: null, timeline: [], rules: { breakMin: 60, breakMode: 'fixed', breakAfter: 5 }, now: { date: TODAY, minute: 940 } };
-  }));
-}
 async function openProfile(app, who, options = {}, query = '') {
-  const page = await app.open(who, { path: '/profile', ...options }); await fillAttendance(page);
+  const page = await app.open(who, { path: '/profile', ...options });
   await page.goto(`${app.url}/employees/${ID}${query}`); await page.getByRole('heading', { name: 'Attendance History' }).waitFor(); await settle(page);
   return page;
 }

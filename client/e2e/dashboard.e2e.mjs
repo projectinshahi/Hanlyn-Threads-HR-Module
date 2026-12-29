@@ -3,14 +3,9 @@ import fs from 'node:fs';
 
 const appears = (locator) => locator.waitFor({ timeout: 4000 }).then(() => true, () => false);
 const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const day = { employee: { id: 'MRG-EMP-001', name: 'Arjun Menon', department: 'QC', designation: 'Quality Inspector', category: 'Worker' }, review: null, timeline: [], rules: { breakMin: 60, breakMode: 'fixed', breakAfter: 5 }, now: { date: '2026-12-29', minute: 940 },
-  record: { employeeId: 'MRG-EMP-001', date: '2026-12-29', status: 'Present', state: 'inside', open: { since: 840, machineId: 'MRG-001' }, lastEvent: { minute: 850, machineId: 'MRG-002', direction: 'PUNCH' }, firstIn: 531, lastOut: 800, flags: [], pairs: [], punches: 4, insideMinutes: 300, netMinutes: 300, lateBy: 0, earlyBy: 0, delayed: true, provisional: true } };
 
-/** Opens a page. Endpoints of parts that are not merged yet get a contract-shaped answer; real ones are used as soon as they exist. */
 async function visit(app, who, path, options) {
   const page = await app.open(who, { path: '/profile', ...options });
-  const or = (url, json) => page.route(url, async (r) => { const res = await r.fetch(); return res.status() === 404 ? r.fulfill({ json }) : r.fulfill({ response: res }); });
-  await or('**/api/attendance/day?*', day); await or('**/api/employees/options', { rows: [{ ...day.employee, status: 'Active' }] }); await or('**/api/audit/exports', { ok: true });
   await page.goto(app.url + path); await page.locator('table').first().waitFor(); await page.waitForLoadState('networkidle'); await page.waitForTimeout(450);
   return page;
 }
@@ -36,7 +31,7 @@ export default async function run(app, check) {
   await dash.getByLabel('Department', { exact: true }).first().selectOption('PRD'); await dash.waitForURL('**/dashboard?department=PRD'); await dash.waitForLoadState('networkidle');
   await dash.getByRole('button', { name: 'Currently Outside: open details' }).click(); await dash.waitForURL('**/live?tab=outside&department=PRD'); await dash.getByRole('tab', { name: /Currently Outside/, selected: true }).waitFor();
   check('live opens filtered', (await dash.getByLabel('Department').inputValue()) === 'PRD');
-  await dash.getByLabel('Department').selectOption(''); await dash.locator('.hrow').filter({ hasText: 'Main Entrance' }).click(); check('picking an area lists who is inside', await dash.getByRole('tab', { name: /Currently Inside/, selected: true }).isVisible() && dash.url().includes('area=AR-01'));
+  await dash.getByLabel('Department').selectOption(''); await dash.locator('.hrow').filter({ hasText: 'Main Entrance' }).click(); check('picking an area lists who is inside', await appears(dash.getByRole('tab', { name: /Currently Inside/, selected: true })) && dash.url().includes('area=AR-01'));
 
   await dash.keyboard.press('/'); await dash.keyboard.type('kumar'); await dash.getByRole('option').first().waitFor(); await check.shot(dash, 'f-search');
   const second = await dash.getByRole('option').nth(1).locator('small').innerText(); await dash.keyboard.press('ArrowDown'); await dash.keyboard.press('Enter'); await dash.waitForURL(`**/employees/${second.split(' ')[0]}`); check('search opens the chosen person', true);

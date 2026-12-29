@@ -57,6 +57,8 @@ export const fmtTime = (m) => {
   const x = Math.floor(m); const h = Math.floor(x / 60) % 24;
   return `${pad(h % 12 || 12)}:${pad(x % 60)} ${h >= 12 ? 'PM' : 'AM'}`;
 };
+/** Minutes as hours with two decimals. Sums carry tiny float errors, which must not decide a tie like 137.045 h: ties round up. */
+export const hoursOf = (minutes) => Math.round(Number(((minutes * 100) / 60).toFixed(6))) / 100;
 export const fmtDur = (m) => {
   if (m == null || Number.isNaN(m)) return '—';
   const r = Math.round(m); const a = Math.abs(r);

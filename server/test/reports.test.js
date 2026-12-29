@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { addDays, fmtDayMonth, isDate } from '@mrg/shared';
+import { addDays, fmtDayMonth, hoursOf, isDate } from '@mrg/shared';
 import { as, golden, TODAY, useDatabase } from './helpers.js';
 import { runPrototype } from '../../tools/golden.mjs';
 import { formatValue } from '../../client/src/features/reports/format.js';
@@ -19,12 +19,21 @@ const original = (id, { from = addDays(TODAY, -6), to = TODAY, department = '', 
 };
 const asText = (b) => ({ labels: b.columns.map((c) => c.label), rows: b.rows.map((r) => b.columns.map((c) => formatValue(c, r[c.key]))), chart: { labels: b.chart.labels.map((l) => (isDate(l) ? fmtDayMonth(l) : l)), sets: b.chart.sets.map(({ label, data }) => ({ label, data })) } });
 const plain = (x) => JSON.parse(JSON.stringify(x));
+/** A value exactly on a rounding tie (9 h 17.5 min) is always rounded up here; in the prototype floating-point noise decided. Nothing else may differ. */
+const onTie = (v) => typeof v === 'number' && Math.abs((v % 1) - 0.5) < 1e-6;
+const withTies = (want, body) => ({ ...want, rows: want.rows.map((row, i) => row.map((cell, j) => {
+  const c = body.columns[j]; const v = body.rows[i]?.[c?.key];
+  return onTie(v) && cell === formatValue(c, v - 0.001) ? formatValue(c, v) : cell;
+})), chart: { ...want.chart, sets: want.chart.sets.map((set) => ({ ...set, data: set.data.map((n, i) => {
+  const minutes = set.label === 'Net hours' && body.rows.find((r) => r.date === body.chart.labels[i])?.netMinutes;
+  return minutes && onTie((minutes * 100) / 60) && Math.abs(hoursOf(minutes) - 0.01 - n) < 1e-6 ? hoursOf(minutes) : n;
+}) })) } });
 
 describe('every report gives the prototype’s figures', () => {
   it.each(IDS)('%s', async (id) => {
     const cases = [{}, { from: '2026-11-20', to: '2026-12-28', department: id === 'employee' ? '' : 'QC' }, { employeeId: 'MRG-EMP-001', from: '2026-11-10', to: TODAY }, ...(['machine', 'occ', 'employee'].includes(id) ? [] : [{ areaId: 'AR-04' }])]
       .map((c) => (id === 'employee' ? { employeeId: 'MRG-EMP-007', ...c } : c));
-    for (const c of cases) { const { body } = await report(id, c); expect(asText(body), JSON.stringify(c)).toEqual(plain(original(id, c))); }
+    for (const c of cases) { const { body } = await report(id, c); expect(asText(body), JSON.stringify(c)).toEqual(withTies(plain(original(id, c)), body)); }
   });
 });
 

@@ -3,14 +3,12 @@
  * Attendance is never worked out here: the days come from the attendance engine.
  * The order of steps and of rounding follows the prototype, so do not reorder them.
  */
-import { ADJUSTMENT_TYPES, diffDays, hm, inr, inr0, isMonthlyType, monthDates, monthEnd, r2 } from '@mrg/shared';
+import { ADJUSTMENT_TYPES, diffDays, hm, hoursOf, inr, inr0, isMonthlyType, monthDates, monthEnd, r2 } from '@mrg/shared';
 import { holidayOn, isWorkDay } from '../attendance/engine.js';
 
 const NIGHT_BEFORE_MINUTE = 300; // a punch before 05:00 AM is unusual
 const LONG_DAY_MINUTES = 13 * 60;
 const plural = (n) => (n > 1 ? 's' : '');
-/** Hours with two decimals. The sum of a month carries tiny float errors, which must not decide a tie like 137.045 h. */
-export const hoursOf = (minutes) => Math.round(Number(((minutes * 100) / 60).toFixed(6))) / 100;
 const sum = (lines) => lines.reduce((s, x) => s + x.amount, 0);
 
 /** "ICICI Bank ••••5565", the payment method for cash and cheque, or a dash. */

@@ -35,6 +35,6 @@ export const address = (path, params) => { const q = new URLSearchParams(Object.
 /** Writes the audit entry for a finished export. */
 export async function recordExport(title, format) {
   try { await api.post('/audit/exports', { module: 'Reports', title, format }); } catch (e) {
-    if (e.status !== 404) toast(`The export was saved, but not written to the audit log: ${e.message}`, 'err'); // 404: the audit endpoint is not built yet
+    toast(`The export was saved, but not written to the audit log: ${e.message}`, 'err');
   }
 }
