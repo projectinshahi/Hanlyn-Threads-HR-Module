@@ -49,7 +49,7 @@ export function createApp() {
   const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
   if (fs.existsSync(dist)) {
     app.use(express.static(dist));
-    app.get('/{*path}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+    app.get('/{*path}', (_req, res) => res.sendFile('index.html', { root: dist }));
   }
   app.use(errorHandler);
   return app;

@@ -27,7 +27,7 @@ export async function start({ today = '2026-12-29' } = {}) {
       const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, colorScheme: dark ? 'dark' : 'light', acceptDownloads: true });
       if (who) await context.addCookies([{ name: COOKIE, value: signToken(await User.findById(USERS[who]).lean()), url: `${url}/api`, httpOnly: true, sameSite: 'Strict' }]);
       if (preview) await context.addInitScript((r) => sessionStorage.setItem('mrg-preview-role', r), preview);
-      const page = await context.newPage();
+      const page = await context.newPage(); page.setDefaultTimeout(8000);
       page.on('pageerror', (e) => errors.push(`${who} ${path}: ${e.message}`));
       page.on('console', (m) => { if (m.type() === 'error' && !/401 \(Unauthorized\)/.test(m.text())) errors.push(`${who} ${path}: ${m.text()}`); });
       await page.goto(url + path); await page.waitForLoadState('networkidle');
