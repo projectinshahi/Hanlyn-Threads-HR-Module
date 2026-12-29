@@ -1,5 +1,5 @@
 /** Pieces the attendance pages share. */
-import { fmtDate, fmtDur, fmtMonthShort } from '@mrg/shared';
+import { fmtDate, fmtDur, fmtMonthShort, isMonth } from '@mrg/shared';
 import { Button, DateInput, DepartmentSelect, Person, SearchInput, Select, useModal } from '../../components/index.js';
 import { useApp } from '../../app/AppContext.jsx';
 import { LIVE_MS } from '../../lib/query.js';
@@ -16,7 +16,7 @@ export const RangeFilters = ({ f, setF }) => <>
   <DateInput label="From date" value={f.from} onChange={(from) => setF({ from })} /><span className="muted">to</span><DateInput label="To date" value={f.to} onChange={(to) => setF({ to })} />
   <EmployeeSearch f={f} setF={setF} /><DepartmentSelect value={f.department} onChange={(department) => setF({ department })} /></>;
 /** months: from the server, newest first */
-export const MonthSelect = ({ months = [], value, onChange }) => <Select label="Month" options={(months.includes(value) ? months : [value, ...months]).map((m) => [m, fmtMonthShort(m)])} value={value} onChange={onChange} />;
+export const MonthSelect = ({ months = [], value, onChange }) => <Select label="Month" options={(months.includes(value) || !isMonth(value) ? months : [value, ...months]).map((m) => [m, fmtMonthShort(m)])} value={value} onChange={onChange} />;
 export const Count = ({ children }) => <span className="muted sm" style={{ marginLeft: 'auto' }}>{children}</span>;
 export const Colored = ({ tone, bold, children }) => <span style={{ color: `var(--${tone}-t)`, fontWeight: bold ? 700 : undefined }}>{children}</span>;
 

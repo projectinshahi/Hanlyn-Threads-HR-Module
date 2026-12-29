@@ -17,6 +17,7 @@ export const User = model('User', new Schema({
   status: ActiveStatus,
   mustChangePassword: { type: Boolean, default: false },
   tokenVersion: { type: Number, default: 0 }, // raise it to sign the user out everywhere
+  endedSessions: { type: [{ _id: false, id: String, until: Date }], default: [] }, // signed out, but the token has not expired yet
   lastLoginAt: { type: Date, default: null },
 }, { timestamps: true }));
 

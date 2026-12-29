@@ -4,7 +4,7 @@ import { Router } from 'express';
 import { machineStatus } from '@mrg/shared';
 import { Machine, User } from '../../models/index.js';
 import { audit } from '../../core/audit.js';
-import { clearSession, setSession } from '../../core/auth.js';
+import { clearSession, endSession, setSession } from '../../core/auth.js';
 import { publicUser } from '../../core/bootstrap.js';
 import { clock } from '../../core/clock.js';
 import { ApiError, unauthorized } from '../../core/errors.js';
@@ -28,17 +28,20 @@ const Login = z.object({
 // Compared when the account does not exist, so both kinds of failure take equally long.
 const nobodysHash = hashPassword(crypto.randomBytes(24).toString('hex'));
 
-/** Finds an account by full email, or by the part before the @. */
-async function findAccount(typed) {
+/** Accounts with this email, or with this part before the @. Two domains can share that part. */
+async function findAccounts(typed) {
   const name = loginName(typed); const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return User.findOne(name.includes('@') ? { email: name } : { email: new RegExp(`^${escaped}@`) }).sort('_id').select('+passwordHash').lean();
+  return User.find(name.includes('@') ? { email: name } : { email: new RegExp(`^${escaped}@`) }).sort('_id').select('+passwordHash').lean();
 }
 
 publicRouter.post('/login', loginLimiter(), async (req, res) => {
   const { email, password, remember } = parse(Login, req.body);
-  const found = await findAccount(email);
-  const right = await checkPassword(password, found?.passwordHash || await nobodysHash);
-  if (!found || !right) throw unauthorized('Incorrect email or password. Please try again.');
+  const accounts = await findAccounts(email); const fitting = [];
+  for (const a of accounts) if (await checkPassword(password, a.passwordHash)) fitting.push(a);
+  if (!accounts.length) await checkPassword(password, await nobodysHash);
+  if (!fitting.length) throw unauthorized('Incorrect email or password. Please try again.');
+  if (fitting.length > 1) throw unauthorized('More than one account fits this username. Sign in with your full email address.');
+  const [found] = fitting;
   if (found.status !== 'Active') throw new ApiError(403, 'ACCOUNT_INACTIVE', 'This account is deactivated. Contact your administrator.');
   // The session is signed with the tokenVersion read above: a reset in between makes it invalid.
   const user = await User.findByIdAndUpdate(found._id, { lastLoginAt: clock.now().at }, { returnDocument: 'after' }).lean();
@@ -61,5 +64,5 @@ publicRouter.get('/login-info', async (_req, res) => {
 
 router.post('/logout', async (req, res) => {
   await audit(req, 'Logout', 'Authentication', `${req.auth.user.name} logged out`);
-  clearSession(res); res.json({ ok: true });
+  await endSession(req.auth); clearSession(res); res.json({ ok: true });
 });

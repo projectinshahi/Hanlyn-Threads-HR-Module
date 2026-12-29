@@ -34,12 +34,12 @@ export default function OvertimePage() {
 }
 
 function ReviewOvertime({ o }) {
-  const { close } = useModal(); const [hours, setHours] = useState(String(o.approvedHours || o.potentialHours)); const [remarks, setRemarks] = useState(o.remarks || ''); const [errors, setErrors] = useState({});
+  const { close } = useModal(); const [hours, setHours] = useState(String(r2(o.approvedHours || o.potentialHours))); const [remarks, setRemarks] = useState(o.remarks || ''); const [errors, setErrors] = useState({});
   const save = useAction((body) => api.put(`/payroll/overtime/${o.employee.id}/${o.date}`, body), { success: (r) => `Overtime ${r.status.toLowerCase()}`, onSuccess: close, onError: (e) => setErrors(e.fields || {}) });
   const decide = (status) => { setErrors({}); save.mutate({ status, hours: status === 'Approved' ? numberOf(hours) : null, remarks: remarks.trim() }); };
   return <Modal title={`Review overtime · ${o.employee.name}`} size="n" onSubmit={() => decide('Approved')} footer={<><Button onClick={close}>Cancel</Button><Button kind="dan" disabled={save.isPending} onClick={() => decide('Rejected')}>Reject</Button><Button kind="pri" type="submit" disabled={save.isPending}>Approve</Button></>}>
-    <KeyValues className="mb" rows={[['Date', `${fmtDate(o.date)}${o.holiday ? ' (off day — holiday rate)' : ''}`], ['Actual exit', fmtTime(o.exit)], ['Potential overtime', `${o.potentialHours} h`], ['Rate', `×${o.multiplier} · ${inr(o.hourlyRate)}/h`]]} />
-    <div className="fgrid"><Field label="Approved hours" required error={errors.hours}>{(p) => <input {...p} type="number" step="0.5" min="0" max={o.potentialHours} value={hours} onChange={(e) => setHours(e.target.value)} />}</Field>
+    <KeyValues className="mb" rows={[['Date', `${fmtDate(o.date)}${o.holiday ? ' (off day — holiday rate)' : ''}`], ['Actual exit', fmtTime(o.exit)], ['Potential overtime', `${r2(o.potentialHours)} h`], ['Rate', `×${o.multiplier} · ${inr(o.hourlyRate)}/h`]]} />
+    <div className="fgrid"><Field label="Approved hours" required error={errors.hours}>{(p) => <input {...p} type="number" step="0.5" min="0" max={r2(o.potentialHours)} value={hours} onChange={(e) => setHours(e.target.value)} />}</Field>
       <Field label="Remarks" full error={errors.remarks}>{(p) => <input {...p} value={remarks} placeholder="e.g. Rush order — approved by line supervisor" onChange={(e) => setRemarks(e.target.value)} />}</Field></div>
   </Modal>;
 }

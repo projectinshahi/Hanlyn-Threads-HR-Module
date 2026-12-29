@@ -1,6 +1,7 @@
 /** The monthly run from review to payment, with wrong orders, simultaneous requests and a crash half way. */
 import { describe, expect, it } from 'vitest';
 import { AttendanceReview, AuditLog, Employee, Notification, OvertimeDecision, PayrollAdjustment, PayrollRecord, PayrollRun, PayrollSettings, RolePermission, SalaryRecord } from '../src/models/index.js';
+import { r2 } from '@mrg/shared';
 import { changed } from '../src/core/bus.js';
 import { as, useDatabase } from './helpers.js';
 
@@ -87,7 +88,16 @@ describe('payroll run', () => {
     const reason = { reason: 'Attendance of one line was wrong' };
     for (const who of [await as('hr'), await as('management'), await as('payroll'), await as('admin', { preview: 'Management' })]) await who.post(run('/reverse')).send(reason).expect(403);
     const admin = await as('admin'); await admin.post(run('/reverse')).send({ reason: 'short' }).expect(400);
+    // The correction of MRG-EMP-001 (made above) was approved for December and December's record is approved too: paid once already, so no reversal.
+    const id = 'MRG-EMP-001'; const fix = await PayrollAdjustment.findOne({ employeeId: id, type: 'Arrears / Correction', month: '2026-12' }).lean(); expect(fix.status).toBe('Pending Approval');
+    await PayrollAdjustment.updateOne({ _id: fix._id }, { status: 'Approved' }); await PayrollRecord.create({ month: '2026-12', employeeId: id, snapshot: { net: 1 }, snapshotAt: new Date() });
+    const refused = await admin.post(run('/reverse')).send(reason).expect(409); expect(code(refused)).toBe('CORRECTION_LOCKED'); expect(refused.body.error.message).toContain(`(${fix._id}, ${id})`); expect(await status()).toBe('Approved');
+    await PayrollRecord.deleteOne({ month: '2026-12', employeeId: id }); changed('payroll');
+    const december = async () => (await admin.get(`/payroll/records/2026-12/${id}`)).body.record; const withFix = await december();
     const all = await admin.post(run('/reverse')).send(reason).expect(200); expect(all.body.status).toBe('Under Review'); expect(all.body.run.approvedBy).toBeNull(); expect(all.body.totals.approved).toBe(0);
+    // Otherwise the next approval would pay the new figures and December the difference once more.
+    const after = await PayrollAdjustment.findById(fix._id).lean(); expect(after.status).toBe('Rejected'); expect(after.history.at(-1)).toMatchObject({ by: 'System Administrator', what: 'Rejected · approval of November 2026 was reversed' });
+    expect(r2(withFix.net - (await december()).net)).toBeCloseTo(fix.amount, 0); expect(await AuditLog.countDocuments({ description: /reversed for November 2026.*· 1 correction for this month cancelled$/ })).toBe(1);
     expect(await PayrollRecord.countDocuments({ month: M })).toBe(0); expect(await OvertimeDecision.countDocuments({ $or: [{ payrollMonth: M }, { status: 'Added to Payroll' }] })).toBe(0); expect((await PayrollRun.findById(M).lean()).reversals).toMatchObject([{ reason: reason.reason, by: 'System Administrator' }]);
     expect(await OvertimeDecision.countDocuments({ date: /^2026-11/, status: 'Approved' })).toBeGreaterThan(300);
   });

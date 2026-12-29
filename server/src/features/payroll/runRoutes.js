@@ -8,7 +8,7 @@ import { clock } from '../../core/clock.js';
 import { conflict, notFound } from '../../core/errors.js';
 import { nextId } from '../../core/ids.js';
 import { parse, z, zDate, zMonth } from '../../core/validate.js';
-import { AuditLog, Department, PayrollAdjustment } from '../../models/index.js';
+import { AuditLog, Department, Employee, PayrollAdjustment } from '../../models/index.js';
 import { createReviews } from '../attendance/service.js';
 import { alsoRequires, anyPayroll, companyWide, monthParam, superAdminOnly } from './access.js';
 import { adjustmentView } from './adjustments.js';
@@ -16,7 +16,7 @@ import { payTotals } from './engine.js';
 import { assertPayrollMonth, payrollMonths } from './months.js';
 import { answerRun, hideAmounts, loadMonth, nextOpenAfter, pendingDays, personOf, recordOf } from './service.js';
 import * as runs from './runs.js';
-import { exclusive, settledRun } from './store.js';
+import { correctionNote, correctionsOf, exclusive, settledRun } from './store.js';
 
 export const runRouter = Router();
 const zId = z.string().trim().min(1).max(40);
@@ -29,10 +29,11 @@ runRouter.get('/dashboard', requires('payroll'), async (req, res) => {
   const { previous } = await payrollMonths(); const month = await assertPayrollMonth(asked || previous);
   const view = await loadMonth(month, req); const { records, status } = view; const totals = payTotals(records); const scope = scopeOf(req); const today = clock.now().date;
   const departments = await Department.find(scope ? { _id: scope } : {}).sort('order name').lean();
+  const activeEmployees = await Employee.countDocuments({ status: 'Active', joinDate: { $lte: today }, ...(scope && { department: scope }) }); // today, whichever month is shown
   const by = (list) => records.filter((r) => list.includes(r.status)).length;
   const total = (pick) => r2(records.reduce((s, r) => s + pick(r), 0));
   res.json({
-    month, status, activeEmployees: view.eligible.filter((p) => p.employee.joinDate <= today).length, totals,
+    month, status, activeEmployees, totals,
     flow: [{ label: 'Draft', count: ['Draft', 'Calculated', 'Not Generated'].includes(status) ? by(['Calculated', 'Needs Review', 'Not Generated']) : 0 }, { label: 'Under Review', count: status === 'Under Review' ? records.filter((r) => !r.frozen).length : 0 },
       { label: 'Approved', count: by(['Approved']) }, { label: 'Processed', count: by(['Processed']) }, { label: 'Paid', count: totals.paid }],
     departments: departments.map((d) => { const t = payTotals(records.filter((r) => r.employee.department === d._id)); return { code: d._id, name: d.name, earnings: t.earnings, net: t.net }; }).filter((d) => d.earnings),
@@ -89,14 +90,13 @@ runRouter.post('/runs/:month/exceptions', ...alsoRequires(['payRun', 'edit'], ['
 
 /* ---- one person's record ---- */
 const DIFFERENCE = 1; // rupees; smaller changes after approval are rounding
-const CORRECTION = (month) => `Created from post-approval correction for ${fmtMonth(month)}`;
 /** What a frozen record would be with today's data, and how much of the difference already has a correction. */
 async function changeSinceApproval(view, record) {
   const person = view.people.get(record.employee.id);
   if (!record.frozen || !person.pay || !person.input.days.some((d) => d.record)) return null;
   const difference = r2(person.pay.net - record.net);
   if (Math.abs(difference) < DIFFERENCE) return null;
-  const earlier = await PayrollAdjustment.find({ employeeId: record.employee.id, status: { $ne: 'Rejected' }, 'history.what': CORRECTION(view.month) }, 'amount').lean();
+  const earlier = await PayrollAdjustment.find({ employeeId: record.employee.id, ...correctionsOf(view.month) }, 'amount').lean();
   return { net: person.pay.net, difference, corrected: r2(earlier.reduce((s, a) => s + a.amount, 0)) };
 }
 
@@ -122,7 +122,7 @@ runRouter.post('/records/:month/:employeeId/correction', edit, async (req, res) 
     if (Math.abs(amount) < DIFFERENCE) throw conflict(change ? 'A correction for this difference already exists.' : 'Nothing has changed since approval.', 'NOTHING_TO_CORRECT');
     const next = nextOpenAfter(month, (await payrollMonths()).rows); const { at } = clock.now(); const { user } = req.auth;
     const saved = await PayrollAdjustment.create({ _id: await nextId('ADJ'), employeeId, month: next, type: 'Arrears / Correction', amount, description: `Correction for ${fmtMonth(month)} — attendance changed after approval`, remarks: `Approved net unchanged; difference carried to ${fmtMonth(next)}`,
-      status: 'Pending Approval', createdBy: user.name, createdById: user._id, createdAt: at, history: [{ at, by: user.name, what: CORRECTION(month) }] });
+      status: 'Pending Approval', createdBy: user.name, createdById: user._id, createdAt: at, history: [{ at, by: user.name, what: correctionNote(month) }] });
     changed('payroll');
     await audit(req, 'Correction', 'Payroll', `Correction adjustment raised for ${employeeId}: ${inr(amount)} into ${fmtMonth(next)} (for ${fmtMonth(month)})`);
     return adjustmentView(req, saved.toObject(), view.people.get(employeeId).employee, false);

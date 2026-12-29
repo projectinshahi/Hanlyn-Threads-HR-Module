@@ -63,11 +63,16 @@ describe('sessions, roles and scope', () => {
     expect((await anonymous().get('/api/bootstrap')).status).toBe(401);
     expect((await get(jwt.sign({ v: 0 }, 'wrong-secret', { subject: 'U-001' }))).status).toBe(401);
     expect((await get(jwt.sign({ v: 0 }, '', { subject: 'U-001', algorithm: 'none' }))).status).toBe(401);
-    const old = jwt.sign({ v: 0 }, config.jwtSecret, { subject: 'U-005' });
+    expect((await get(jwt.sign({ v: 0 }, config.jwtSecret, { subject: 'U-005', expiresIn: '1h' }))).status).toBe(401); // no token ID: could not be signed out
+    const old = jwt.sign({ v: 0 }, config.jwtSecret, { subject: 'U-005', jwtid: 'one', expiresIn: '1h' });
     expect((await get(old)).status).toBe(200);
     await User.updateOne({ _id: 'U-005' }, { $inc: { tokenVersion: 1 } });
     expect((await get(old)).status).toBe(401);
     await User.updateOne({ _id: 'U-005' }, { tokenVersion: 0 });
+  });
+  it('lets the browser compress large Excel files and work without HTTPS', async () => {
+    const policy = (await anonymous().get('/api/bootstrap')).headers['content-security-policy'];
+    expect(policy).toMatch(/worker-src 'self' blob:/); expect(policy).toMatch(/script-src 'self'(;|$)/); expect(policy).not.toContain('upgrade-insecure-requests');
   });
   it('bootstrap describes the user and never leaks secrets', async () => {
     const { body } = await (await as('admin')).get('/bootstrap').expect(200);

@@ -46,13 +46,15 @@ overtimeRouter.put('/:employeeId/:date', requires('payRun', 'edit'), async (req,
     const o = rowOf(view, employeeId, date);
     if (!o) throw notFound('There is no potential overtime for this employee on that day.');
     if (view.frozen.has(employeeId)) throw conflict(`This person’s payroll for ${fmtMonth(month)} is already approved.`, 'MONTH_LOCKED');
-    const approved = r2(hours || 0);
-    if (status === 'Approved' && !(approved > 0 && approved <= o.potentialHours)) throw badRequest(`Enter 0.5 to ${o.potentialHours} hours`, { hours: `Enter 0.5 to ${o.potentialHours} hours` });
+    const most = r2(o.potentialHours); const asked = r2(hours || 0); // 100 minutes are 1.666… hours; people see and enter 1.67
+    const range = `Enter ${Math.min(0.5, most)} to ${most} hours`;
+    if (status === 'Approved' && !(asked > 0 && asked <= most)) throw badRequest(range, { hours: range });
+    const approved = asked === most ? o.potentialHours : asked;
     if (status === 'Rejected' && remarks.length < 3) throw badRequest('Give a reason for rejecting', { remarks: 'Give a reason for rejecting' });
     const { user } = req.auth;
     await OvertimeDecision.findOneAndUpdate({ employeeId, date }, { status, hours: status === 'Approved' ? approved : 0, remarks, payrollMonth: null, decidedBy: user.name, decidedAt: clock.now().at }, { upsert: true, runValidators: true });
     changed('payroll');
-    await audit(req, status === 'Approved' ? 'Approve' : 'Reject', 'Payroll', `Overtime ${status.toLowerCase()}: ${employeeId} on ${date}${status === 'Approved' ? ` · ${approved} h` : ''}`);
+    await audit(req, status === 'Approved' ? 'Approve' : 'Reject', 'Payroll', `Overtime ${status.toLowerCase()}: ${employeeId} on ${date}${status === 'Approved' ? ` · ${asked} h` : ''}`);
     return rowOf(await loadMonth(month, req, view.run), employeeId, date);
   });
   res.json(row);

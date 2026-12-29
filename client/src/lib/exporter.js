@@ -17,6 +17,10 @@ export function toCsv(columns, rows) {
   return `﻿${[columns.map((c) => c.label), ...rows.map((r) => columns.map((c) => safeText(c.value(r))))].map((l) => l.map(q).join(',')).join('\r\n')}`;
 }
 
+/** The built-in PDF fonts only know Western characters; a single other one garbles the whole cell. */
+const PDF_TEXT = { '₹': 'Rs. ', '−': '-', '→': '->', '←': '<-', '≥': '>=', '≤': '<=' };
+export const pdfText = (v) => (v == null ? '' : String(v).replace(/[^\x20-\x7e\xa0-\xff–—‘’“”•…€\n]/gu, (c) => PDF_TEXT[c] ?? '?'));
+
 export async function exportRows(format, { file, title, subtitle = '', columns, rows, today, now, demo }) {
   if (!rows.length) { toast('Nothing to export — the table is empty', 'warn'); return false; }
   const name = `${file}_${today}.${format}`;
@@ -31,12 +35,11 @@ export async function exportRows(format, { file, title, subtitle = '', columns, 
     }
     if (format === 'pdf') {
       const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
-      const pdfText = (v) => (v == null ? '' : String(v).replace(/₹/g, 'Rs. ').replace(/−/g, '-')); // built-in PDF fonts have no ₹
       const doc = new jsPDF({ orientation: columns.length > 6 ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' });
       doc.setFillColor(47, 99, 232); doc.rect(0, 0, doc.internal.pageSize.getWidth(), 56, 'F');
       doc.setTextColor(255); doc.setFontSize(15); doc.text(`MR Garments – ${pdfText(title)}`, 36, 34);
       doc.setTextColor(60); doc.setFontSize(9); doc.text(`${pdfText(subtitle)}   ·   Generated ${fmtStamp(now)}${demo ? ' (demo data)' : ''}`, 36, 74);
-      autoTable(doc, { head: [columns.map((c) => c.label)], body: rows.map((r) => columns.map((c) => pdfText(c.value(r)))), startY: 86, styles: { fontSize: 8, cellPadding: 4 }, headStyles: { fillColor: [15, 27, 51] }, alternateRowStyles: { fillColor: [246, 247, 249] }, margin: { left: 36, right: 36 } });
+      autoTable(doc, { head: [columns.map((c) => pdfText(c.label))], body: rows.map((r) => columns.map((c) => pdfText(c.value(r)))), startY: 86, styles: { fontSize: 8, cellPadding: 4 }, headStyles: { fillColor: [15, 27, 51] }, alternateRowStyles: { fillColor: [246, 247, 249] }, margin: { left: 36, right: 36 } });
       saveBlob(name, doc.output('blob'));
     }
     return true;

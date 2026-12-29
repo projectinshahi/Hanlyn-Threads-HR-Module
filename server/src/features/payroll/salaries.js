@@ -70,6 +70,8 @@ const zSalary = z.object({
   ifsc: z.string().trim().nullish().transform((v) => (v || '').toUpperCase()).refine((v) => !v || /^[A-Z]{4}0[A-Z0-9]{6}$/.test(v), 'IFSC format: 4 letters, 0, 6 characters'),
   pf: z.boolean(), esi: z.boolean(), pt: z.boolean(), status: z.enum(SALARY_STATUSES), reason: z.string().trim().max(200, 'Use at most 200 characters').nullish().transform((v) => v || ''),
 });
+/** Account digits and IFSC belong to one bank: they are not carried over to another. */
+const otherBank = (b, current) => !!current?.bank && b.bank !== current.bank;
 /** Checks that need the template or the previous salary. Returns { field: message }. */
 function salaryErrors(b, template, current) {
   const monthly = isMonthlyType(b.type); const e = {};
@@ -79,6 +81,7 @@ function salaryErrors(b, template, current) {
   if (b.type === 'Daily Wage' && !(b.daily >= 200 && b.daily <= 5000)) e.daily = 'Enter a daily wage between ₹200 and ₹5,000';
   if (b.type === 'Hourly Wage' && !(b.hourly >= 30 && b.hourly <= 1000)) e.hourly = 'Enter an hourly rate between ₹30 and ₹1,000';
   if (b.paymentMethod === 'Bank Transfer' && !b.accountNumber && !current?.accountLast4) e.accountNumber = 'Account number is required for bank transfer';
+  else if (b.paymentMethod === 'Bank Transfer' && !b.accountNumber && otherBank(b, current)) e.accountNumber = 'Enter the account number at the new bank';
   if (current && b.reason.length < 3) e.reason = 'Give a reason for the change';
   return e;
 }
@@ -91,8 +94,9 @@ salaryRouter.post('/:employeeId', requires('paySetup', 'edit'), async (req, res)
     if (Object.keys(errors).length) throw badRequest(Object.values(errors)[0], errors);
     checkStartMonth(b.effectiveFrom, await lockedUpTo(employee._id));
     const { accountNumber, ifsc, reason, ...values } = b; // the full account number goes no further than this
+    const kept = otherBank(b, before) ? null : before;
     const row = await SalaryRecord.create({ ...values, employeeId: employee._id, gross: isMonthlyType(b.type) ? b.gross : 0, daily: b.type === 'Daily Wage' ? b.daily : 0, hourly: b.type === 'Hourly Wage' ? b.hourly : 0,
-      accountLast4: accountNumber ? accountNumber.slice(-4) : before?.accountLast4 || '', ifsc: ifsc || before?.ifsc || '', reason: reason || 'Salary on joining', changedBy: user.name, changedAt: clock.now().at });
+      accountLast4: accountNumber ? accountNumber.slice(-4) : kept?.accountLast4 || '', ifsc: ifsc || kept?.ifsc || '', reason: reason || 'Salary on joining', changedBy: user.name, changedAt: clock.now().at });
     return { saved: row.toObject(), current: before };
   });
   changed('payroll');

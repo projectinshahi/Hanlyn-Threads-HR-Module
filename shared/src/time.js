@@ -47,7 +47,6 @@ export const fromFactory = (date, minute = 0) => new Date(dayNumber(date) * DAY_
 
 /** 'HH:mm' <-> minutes */
 export const hm = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0); };
-export const toHm = (m) => `${pad(Math.floor(m / 60))}:${pad(Math.floor(m % 60))}`;
 
 /* ---- display ---- */
 export const fmtDate = (d) => { if (!d) return '—'; const [y, m, x] = d.split('-'); return `${x} ${MONTHS[m - 1]} ${y}`; };

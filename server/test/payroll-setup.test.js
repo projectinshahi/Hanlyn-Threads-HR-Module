@@ -1,6 +1,7 @@
 /** Templates, salaries, settings, overtime, adjustments, dashboard and reports: valid and invalid input. */
 import { describe, expect, it } from 'vitest';
 import { r2 } from '@mrg/shared';
+import { changed } from '../src/core/bus.js';
 import { AuditLog, OvertimeDecision, PayrollSettings, SalaryRecord, SalaryTemplate } from '../src/models/index.js';
 import { as, useDatabase } from './helpers.js';
 
@@ -40,6 +41,13 @@ describe('salaries', () => {
     // The account stays when it is left blank.
     expect((await hr.post(`/payroll/salaries/${id}`).send({ ...salary, gross: 32000, accountNumber: '', ifsc: '' }).expect(201)).body.accountLast4).toBe('9012');
     const { body } = await hr.get(`/payroll/salaries/${id}`); expect(body.current.gross).toBe(32000); expect(r2(body.breakdown.reduce((s, l) => s + l.amount, 0))).toBe(32000); expect(body.earliestMonth).toBe('2026-11'); expect(body.lockedUpTo).toBe('2026-10');
+  });
+  it('never carries account digits or IFSC over to another bank', async () => {
+    const hr = await as('hr'); const post = (b) => hr.post(`/payroll/salaries/${id}`).send({ ...salary, bank: 'HDFC Bank', ...b });
+    expect(fields(await post({ accountNumber: '', ifsc: '' }).expect(400)).accountNumber).toBe('Enter the account number at the new bank');
+    const { body } = await post({ accountNumber: '555566667777', ifsc: '' }).expect(201); expect(body).toMatchObject({ bank: 'HDFC Bank', accountLast4: '7777' }); expect((await SalaryRecord.findOne({ employeeId: id }).sort('-changedAt -_id').lean()).ifsc).toBe('');
+    expect((await post({ bank: 'State Bank of India', paymentMethod: 'Cash', accountNumber: '', ifsc: '' }).expect(201)).body.accountLast4).toBe('');
+    await post({ bank: 'State Bank of India' }).expect(201);
   });
   it('previews without saving', async () => {
     const pay = await as('payroll'); const count = await SalaryRecord.countDocuments();
@@ -83,6 +91,18 @@ describe('overtime', () => {
   });
 });
 
+describe('overtime in blocks that are not two-decimal hours', () => {
+  it('approves the full potential as people see it', async () => {
+    const hr = await as('hr'); const { ot } = await PayrollSettings.findById('default').lean(); await PayrollSettings.updateOne({ _id: 'default' }, { 'ot.block': 20 }); changed('payroll');
+    try {
+      const odd = (await hr.get('/payroll/overtime').query({ month: M })).body.rows.filter((o) => o.status === 'Pending Review' && o.potentialHours !== r2(o.potentialHours)); const up = odd.find((o) => r2(o.potentialHours) > o.potentialHours); const down = odd.find((o) => r2(o.potentialHours) < o.potentialHours); expect([!!up, !!down]).toEqual([true, true]);
+      for (const o of [up, down]) { const path = `/payroll/overtime/${o.employee.id}/${o.date}`; const most = r2(o.potentialHours);
+        const no = await hr.put(path).send({ status: 'Approved', hours: most + 0.01 }).expect(400); expect(fields(no).hours).toBe(`Enter 0.5 to ${most} hours`);
+        for (const hours of [most, o.potentialHours]) expect((await hr.put(path).send({ status: 'Approved', hours }).expect(200)).body.approvedHours).toBe(o.potentialHours); }
+    } finally { await PayrollSettings.updateOne({ _id: 'default' }, { ot }); changed('payroll'); }
+  });
+});
+
 describe('adjustments', () => {
   const good = { employeeId: id, month: M, type: 'Bonus', amount: 500, description: 'Good work', status: 'Pending Approval' };
   it('reach payroll only when approved', async () => {
@@ -100,6 +120,7 @@ describe('dashboard and reports', () => {
     const md = await as('management'); const { body } = await md.get('/payroll/dashboard').query({ month: M }).expect(200); const run = (await md.get(`/payroll/runs/${M}`)).body;
     expect(body.totals).toEqual(run.totals); expect(r2(body.departments.reduce((s, d) => s + d.net, 0))).toBe(body.totals.net); expect(body.activity).toHaveLength(7);
     expect(Object.keys(body).sort()).toEqual(['activeEmployees', 'activity', 'departments', 'flow', 'impact', 'month', 'status', 'totals']); expect(JSON.stringify([body.flow, body.departments, body.impact])).not.toMatch(/MRG-EMP/);
+    expect(body.activeEmployees).toBe(248); // everybody active today, also those who joined after that month
     for (const a of body.activity) if (/MRG-EMP/.test(a.description)) expect(a.description).not.toMatch(/₹\s?\d/);
   });
   it('agrees with the payroll run in every report', async () => {

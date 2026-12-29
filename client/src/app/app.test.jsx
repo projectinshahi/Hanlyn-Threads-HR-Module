@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MODULE_KEYS, ROLES, allows, defaultPermissions } from '@mrg/shared';
 import { Modal, Table, useModal } from '../components/index.js';
-import { safeText, toCsv } from '../lib/exporter.js';
+import { pdfText, safeText, toCsv } from '../lib/exporter.js';
 import { useFilters } from '../lib/useFilters.js';
 import { useAction, useApi } from '../lib/query.js';
 import { api, setPreviewRole } from '../lib/api.js';
@@ -69,6 +69,7 @@ describe('modal, filters and actions', () => {
 
 describe('export', () => {
   it('quotes CSV and neutralises formulas but keeps numbers', () => {
+    expect(pdfText('₹500 → ₹600 – ≥ ½ · −3 “ok” മ')).toBe('Rs. 500 -> Rs. 600 – >= ½ · -3 “ok” ?'); expect(pdfText(null)).toBe('');
     expect(toCsv([{ label: 'A', value: (r) => r.a }], [{ a: 'x, "y"' }, { a: -5 }, { a: '=1+1' }])).toBe('﻿A\r\n"x, ""y"""\r\n-5\r\n\'=1+1');
     expect(safeText('-')).toBe("'-"); expect(safeText(null)).toBe('');
   });

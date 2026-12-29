@@ -30,7 +30,7 @@ function ReverseModal({ month }) {
   const { close } = useModal(); const [reason, setReason] = useState(''); const [error, setError] = useState('');
   const save = useAction(() => api.post(`/payroll/runs/${month}/reverse`, { reason: reason.trim() }), { onSuccess: () => { close(); toast('Approval reversed — payroll back to review', 'warn'); }, onError: (e) => setError(e.fields?.reason || '') });
   return <Modal title="Reverse payroll approval" size="n" onSubmit={() => (reason.trim().length < 10 ? setError('Explain the reason (at least 10 characters)') : save.mutate())} footer={<><Button onClick={close}>Cancel</Button><Button kind="dan" type="submit" busy={save.isPending}>Reverse approval</Button></>}>
-    <Note tone="orange" className="mb">Only for correcting an approval made in error, before any payment. Snapshots are discarded and payroll returns to Under Review. This is recorded in the audit log.</Note>
+    <Note tone="orange" className="mb">Only for correcting an approval made in error, before any payment. Snapshots are discarded and payroll returns to Under Review. Corrections already raised for this month are cancelled, because the next approval includes those changes. This is recorded in the audit log.</Note>
     <Field label="Reason" required error={error}>{(p) => <textarea {...p} rows="3" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field></Modal>;
 }
 

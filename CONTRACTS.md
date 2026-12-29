@@ -64,6 +64,7 @@ Only the client turns these into text, using `@mrg/shared`: `fmtDate` → `29 De
 ## 3. Signing in, roles and scope
 
 - The session is a JWT in the httpOnly, SameSite=Strict cookie `mrg_session`, valid 8 hours. "Remember me" keeps the cookie after the browser closes; it does not extend the 8 hours. `Authorization: Bearer` works too.
+- Signing out ends that session on the server too (`User.endedSessions`, by token ID, until the token would have expired). Other devices stay signed in.
 - Raising a user's `tokenVersion` signs them out everywhere. Do it on password change or reset, deactivation, and role or department change.
 - `X-Preview-Role` is honoured **only** for a Super Admin and can only take rights away. Previewing Department Manager uses Production (`PRD`). Audit entries still carry the real user.
 - **Scope.** A Department Manager sees one department everywhere: lists, totals, search, reports, exports, notifications, machine activity. No assigned department means no data. Other roles see the whole company.
@@ -218,7 +219,7 @@ All paths start with `/api`. `?a&b` lists optional query filters. Text rules for
 
 | Method and path | Access | Request | Response and notes |
 |---|---|---|---|
-| POST `/auth/login` | public | `{ email, password, remember }` — `email` may be the part before `@` | `{ user }` and the cookie. Wrong email and wrong password give the same 401. Deactivated: 403 `ACCOUNT_INACTIVE`, only after a correct password. Limited to 10 failures per 15 minutes per address and account |
+| POST `/auth/login` | public | `{ email, password, remember }` — `email` may be the part before `@`. If several accounts share that part, the password decides; if it fits more than one, 401 asks for the full address | `{ user }` and the cookie. Wrong email and wrong password give the same 401. Deactivated: 403 `ACCOUNT_INACTIVE`, only after a correct password. Limited to 10 failures per 15 minutes per address and account |
 | POST `/auth/forgot-password` | public | `{ email }` | `{ message }`, the same whether or not the account exists. No email is sent (simulated, as in the prototype) |
 | GET `/auth/login-info` | public | | `{ demo, inside, total, machines: [{ name, status }] }` for the login artwork. In non-demo mode only `{ demo: false }` |
 | POST `/auth/logout` | signed in | | `{ ok: true }` |
@@ -232,7 +233,7 @@ All paths start with `/api`. `?a&b` lists optional query filters. Text rules for
 | POST `/permissions/reset` | `users` E | | the same, back to defaults |
 | GET `/profile` | signed in | | `{ user, permissions, activity: AuditEntry[10] }` |
 | PUT `/profile/password` | signed in | `{ currentPassword, newPassword, remember? }` | `{ ok: true }` and a fresh cookie; other sessions end |
-| GET `/audit` `?from&to&module&user&q` | `audit` V | | `{ rows: AuditEntry[], modules: [], users: [], truncated }`, newest first, at most 5,000 |
+| GET `/audit` `?from&to&module&user&q` | `audit` V | | `{ rows: AuditEntry[], modules: [], users: [], truncated }`, newest first, at most 5,000. A department-limited user gets only their own entries and entries that name nobody outside their department |
 | POST `/audit/exports` | signed in | `{ module: "Reports"\|"Payroll Reports", title, format }` | `{ ok: true }`. Needs `reports` E or `payReports` E to match the module |
 | GET `/settings` | `settings` V | | `{ rules: Rules, lateToday, exampleNet, demo: { on, employees, days, punches, auditEntries } }` |
 | PUT `/settings/rules` | `settings` E | `Rules` without `staleMin`, `weeklyOff`, `holidays` | `{ rules, lateBefore, lateAfter }` |
@@ -346,7 +347,7 @@ OvertimeRow  { employee: EmployeeRef, date, holiday, exit, potentialHours, appro
 | POST `/payroll/templates/:id/assign` | `paySetup` E | `{ department, category, effectiveFrom }` | `{ assigned }` |
 | GET `/payroll/salaries` | `paySetup` V | | `{ rows: [{ employee, salary: Salary\|null, templateName }], missing, earliestMonth }`, active employees |
 | GET `/payroll/salaries/:employeeId` | `paySetup` V | | `{ employee, current: Salary\|null, upcoming, history: Salary[], breakdown: PayLine[], dailyRate, hourlyRate, latest: PayRecord\|null, defaults, earliestMonth, lockedUpTo, payroll: [{ month, status, totalEarnings, totalDeductions, net }] }` |
-| POST `/payroll/salaries/:employeeId` | `paySetup` E | `Salary` fields plus `accountNumber`, `ifsc` | 201 `Salary`. Always a new row; only the last 4 digits are kept. 409 `MONTH_LOCKED` |
+| POST `/payroll/salaries/:employeeId` | `paySetup` E | `Salary` fields plus `accountNumber`, `ifsc` | 201 `Salary`. Always a new row; only the last 4 digits are kept. Changing the bank needs a new account number and drops the old IFSC. 409 `MONTH_LOCKED` |
 | POST `/payroll/salaries/:employeeId/preview` | `paySetup` V | `{ type, templateId, gross, daily, hourly, otMultiplier }` | `{ lines, dailyRate, hourlyRate, overtimeRate, error }` |
 | GET `/payroll/runs/:month` | `payRun` V | | `{ run: Run\|null, status, totals, rows: PayRecord[], missing: EmployeeRef[], leftOut: EmployeeRef[], exceptions: [{ employeeId, days: [{ date, type }] }], absentPolicy, pendingAdjustments, duplicates, unusual, eligible }` |
 | POST `/payroll/runs/:month/generate` | `payRun` E | | 201, the same. 409 `ALREADY_GENERATED` |
@@ -354,7 +355,7 @@ OvertimeRow  { employee: EmployeeRef, date, holiday, exit, potentialHours, appro
 | POST `/payroll/runs/:month/submit` | `payRun` E | | the same → Under Review |
 | POST `/payroll/runs/:month/reopen` | `payRun` E | | the same → Draft. Only from Under Review |
 | POST `/payroll/runs/:month/approve` | `payApprove` E | | the same → Approved; freezes every record. Only from Under Review. 409 `NEEDS_REVIEW` with the names in `message`, `MONTH_NOT_COMPLETE` |
-| POST `/payroll/runs/:month/reverse` | **Super Admin, not previewing** | `{ reason }`, at least 10 characters | the same → Under Review. Only from Approved. 409 `ALREADY_PAID` |
+| POST `/payroll/runs/:month/reverse` | **Super Admin, not previewing** | `{ reason }`, at least 10 characters | the same → Under Review. Only from Approved. Corrections raised for this month become Rejected, because the next approval pays the current figures in full. 409 `ALREADY_PAID`; 409 `CORRECTION_LOCKED` when an approved correction is already part of another approved payroll |
 | POST `/payroll/runs/:month/process` | `payRun` E or `payslips` E | | the same → Processed; numbers the payslips |
 | POST `/payroll/runs/:month/pay` | `payRun` E | `{ date, reference }` | the same → Paid. Only from Processed |
 | POST `/payroll/runs/:month/exceptions` | `payRun` E **and** `attendance` E | `{ employeeIds, remark }` | `{ reviewed }`, through `createReviews()` |
@@ -362,7 +363,7 @@ OvertimeRow  { employee: EmployeeRef, date, holiday, exit, potentialHours, appro
 | POST `/payroll/records/:month/:employeeId/approve` | `payApprove` E | | `PayRecord`, frozen. Run must be Calculated or Under Review |
 | POST `/payroll/records/:month/:employeeId/correction` | `payRun` E | | 201 `Adjustment` in the next open month. The server works out the amount |
 | GET `/payroll/overtime` `?month` | `payRun` V | | `{ month, locked, rows: OvertimeRow[], policy: { min, block } }` |
-| PUT `/payroll/overtime/:employeeId/:date` | `payRun` E | `{ status: "Approved"\|"Rejected", hours, remarks }` | `OvertimeRow`. Hours at most the potential, which the server recalculates |
+| PUT `/payroll/overtime/:employeeId/:date` | `payRun` E | `{ status: "Approved"\|"Rejected", hours, remarks }` | `OvertimeRow`. Hours at most the potential, which the server recalculates, compared at two decimals; entering that maximum approves the exact potential |
 | POST `/payroll/overtime/approve` | `payRun` E | `{ month, items: [{ employeeId, date }] }` | `{ approved, hours }`, full potential hours |
 | GET `/payroll/adjustments` | `payRun` V | | `{ rows: Adjustment[] }` |
 | POST `/payroll/adjustments` · PUT `/payroll/adjustments/:id` | `payRun` E | `{ employeeId, month, type, amount, description, remarks, status: "Draft"\|"Pending Approval", confirmed }` | 201 / 200 `Adjustment`. `confirmed` is required for Unpaid Leave and Attendance Adjustment. 409 `MONTH_LOCKED` |

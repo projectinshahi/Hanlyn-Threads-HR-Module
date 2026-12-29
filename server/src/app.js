@@ -33,7 +33,10 @@ export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy); // otherwise every visitor behind a proxy shares one address
-  app.use(helmet({ contentSecurityPolicy: { directives: { 'style-src': ["'self'", "'unsafe-inline'"], 'img-src': ["'self'", 'data:', 'blob:'] } } }));
+  app.use(helmet({ contentSecurityPolicy: { directives: { 'style-src': ["'self'", "'unsafe-inline'"], 'img-src': ["'self'", 'data:', 'blob:'],
+    'worker-src': ["'self'", 'blob:'], // large Excel exports are compressed in a blob worker
+    ...(config.production ? {} : { 'upgrade-insecure-requests': null }), // without HTTPS it would block the page's own files on other computers
+  } } }));
   app.use(express.json({ limit: '200kb' }));
   app.use(cookieParser());
 

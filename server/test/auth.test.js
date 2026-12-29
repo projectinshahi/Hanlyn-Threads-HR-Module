@@ -35,6 +35,15 @@ describe('login', () => {
     await login('unknown.person', 'nope'); await login('manager.unknown@mrgarments.com', 'nope');
     expect(compare.mock.calls.map(([, hash]) => bcrypt.getRounds(hash))).toEqual([4, 4]); compare.mockRestore();
   });
+  it('lets the password decide when two accounts share the part before the @', async () => {
+    await User.create({ _id: 'U-901', name: 'Second HR', email: 'hr@branch.example', role: 'Read-only User', passwordHash: await hashPassword('Branch#2026') });
+    try {
+      expect((await login('hr', 'Hr@12345').expect(200)).body.user.id).toBe('U-002'); expect((await login('hr', 'Branch#2026').expect(200)).body.user.id).toBe('U-901'); await login('hr', 'neither').expect(401);
+      await User.updateOne({ _id: 'U-901' }, { passwordHash: await hashPassword('Hr@12345') });
+      const both = await login('hr', 'Hr@12345').expect(401); expect(both.body.error.message).toMatch(/full email address/); expect(cookieOf(both)).toBe('');
+      expect((await login('hr@branch.example', 'Hr@12345').expect(200)).body.user.id).toBe('U-901');
+    } finally { await User.deleteOne({ _id: 'U-901' }); }
+  });
   it('mentions deactivation only after the right password', async () => {
     await User.updateOne({ _id: 'U-005' }, { status: 'Inactive' });
     expect((await login('viewer', 'wrong')).status).toBe(401);
@@ -72,6 +81,13 @@ describe('the rest of auth', () => {
     const demo = await get(); expect(demo).toMatchObject({ demo: true, inside: 176, total: 248 }); expect(demo.machines).toHaveLength(4);
     expect(demo.machines[3]).toEqual({ name: 'Warehouse', status: 'Sync Error' });
     config.demoMode = false; try { expect(await get()).toEqual({ demo: false }); } finally { config.demoMode = true; }
+  });
+  it('logout ends this session on the server and no other', async () => {
+    await User.updateOne({ _id: 'U-003' }, { endedSessions: [{ id: 'long ago', until: new Date(Date.now() - 1000) }] });
+    const here = await as('management'); const elsewhere = await as('management'); await here.get('/bootstrap').expect(200);
+    await here.post('/auth/logout').expect(200); await here.get('/bootstrap').expect(401); await here.post('/auth/logout').expect(401);
+    const { body } = await elsewhere.get('/bootstrap').expect(200); expect(JSON.stringify(body)).not.toContain('endedSessions');
+    expect((await User.findById('U-003').lean()).endedSessions).toHaveLength(1);
   });
   it('logout needs a session, clears the cookie and is logged', async () => {
     await anonymous().post('/api/auth/logout').expect(401);

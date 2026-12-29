@@ -52,6 +52,11 @@ export default async function run(app, check) {
     if (ext === 'csv') { const lines = fs.readFileSync(await file.path(), 'utf8').split('\r\n'); check('CSV holds every row', lines.length === rows + 1 && lines[0].endsWith('Arrival,Late By,Machine'), `${lines.length} ${rows}`); }
   }
   const started = Date.now(); await rep.goto(`${app.url}/reports?from=2026-09-29&to=2026-12-29`); await rep.locator('.pager').waitFor(); const took = Date.now() - started; check('the longest daily report opens quickly', took < 6000, `${took} ms`);
+  // Files of this size are compressed in a worker, which the server's security policy must allow
+  const [large] = await Promise.all([rep.waitForEvent('download', { timeout: 60000 }), rep.getByRole('button', { name: 'Excel', exact: true }).click()]); const bytes = fs.readFileSync(await large.path());
+  check('a large Excel export finishes', bytes.length > 100000 && bytes.subarray(0, 2).toString() === 'PK', `${bytes.length} bytes`);
+  await rep.goto(`${app.url}/attendance/monthly?month=2026-13`); await rep.getByLabel('Month', { exact: true }).waitFor(); check('a wrong month in the address is not offered as a choice', !(await rep.getByLabel('Month', { exact: true }).innerText()).includes('undefined'));
+  await rep.waitForLoadState('networkidle'); const asked = app.errors.findIndex((e) => /^hr .*status of 400/.test(e)); check('the wrong month was refused by the server', asked >= 0); if (asked >= 0) app.errors.splice(asked, 1); // Chrome logs the refusal
   if (process.env.SHOTS) console.log(`longest daily report: ${took} ms`);
 
   const viewer = await visit(app, 'viewer', '/dashboard'); await viewer.getByRole('button', { name: 'Total Employees: open details' }).click(); check('refuses pages outside the role', await appears(viewer.getByText('Your role cannot open that screen')) && viewer.url().endsWith('/dashboard'));

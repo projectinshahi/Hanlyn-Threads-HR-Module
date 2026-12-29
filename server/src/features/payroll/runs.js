@@ -5,11 +5,11 @@ import { audit, notify } from '../../core/audit.js';
 import { changed } from '../../core/bus.js';
 import { clock } from '../../core/clock.js';
 import { badRequest, conflict } from '../../core/errors.js';
-import { PayrollRecord, PayrollRun } from '../../models/index.js';
+import { PayrollAdjustment, PayrollRecord, PayrollRun } from '../../models/index.js';
 import { monthFinished, payTotals } from './engine.js';
 import { freeze, loadMonth, personOf, recordOf } from './service.js';
 import { assertPayrollMonth } from './months.js';
-import { exclusive, expectStatus, frozenRecords, isLocked, issuePayslips, markOvertime, moveRun, settledRun } from './store.js';
+import { correctionsOf, exclusive, expectStatus, frozenRecords, isLocked, issuePayslips, markOvertime, moveRun, settledRun } from './store.js';
 
 const PAY_MINUTE = 11 * 60; // payments are recorded at 11:00 AM of the chosen day
 const logEntry = (req, description) => ({ at: clock.now().at, by: req.auth.user.name, description });
@@ -79,12 +79,22 @@ export const approve = (req, month) => step(req, month, async (run) => {
   return { action: 'Approve', description, done: () => notify({ category: 'Payroll', title: `Payroll approved — ${fmtMonth(month)}`, body: `${totals.employees} employees · net ${net}. Ready for processing.`, link: runLink(month), module: 'payRun' }) };
 });
 
+/** How many corrections a reversal cancels. Refuses it when one of them is already part of another approved month. */
+async function cancellableCorrections(month) {
+  const list = await PayrollAdjustment.find(correctionsOf(month)).lean();
+  for (const a of list.filter((x) => x.status === 'Approved')) {
+    if (isLocked(await PayrollRun.findById(a.month, 'status').lean()) || (await PayrollRecord.exists({ month: a.month, employeeId: a.employeeId, 'snapshot.approvalId': null }))) throw conflict(`A correction for ${fmtMonth(month)} (${a._id}, ${a.employeeId}) is already part of the approved payroll of ${fmtMonth(a.month)}, so this approval can no longer be reversed. Use a correction adjustment instead.`, 'CORRECTION_LOCKED');
+  }
+  return list.length;
+}
+
 export const reverse = (req, month, reason) => step(req, month, async (run) => {
   if (run?.status === 'Paid' || (isLocked(run) && (await PayrollRecord.exists({ month, payment: { $ne: null } })))) throw conflict('Payments already recorded — use a correction adjustment instead', 'ALREADY_PAID');
   expectStatus(run, ['Approved'], 'reversed');
+  const corrections = await cancellableCorrections(month);
   const { records } = await loadMonth(month, null, run); const { at } = clock.now();
-  const description = `Payroll approval reversed for ${fmtMonth(month)} — reason: ${reason}`;
-  await moveRun(month, ['Approved'], { status: 'Under Review', approvedBy: null, approvedAt: null, settingsSnapshot: { unsettled: { reversed: run.settingsSnapshot?.approvalId } }, reversals: [...run.reversals, { at, by: req.auth.user.name, reason, net: payTotals(records).net }] }, logEntry(req, description));
+  const description = `Payroll approval reversed for ${fmtMonth(month)} — reason: ${reason}${corrections ? ` · ${count(corrections, 'correction')} for this month cancelled` : ''}`;
+  await moveRun(month, ['Approved'], { status: 'Under Review', approvedBy: null, approvedAt: null, settingsSnapshot: { unsettled: { reversed: run.settingsSnapshot?.approvalId, at, by: req.auth.user.name } }, reversals: [...run.reversals, { at, by: req.auth.user.name, reason, net: payTotals(records).net }] }, logEntry(req, description));
   return { action: 'Reverse', description };
 });
 

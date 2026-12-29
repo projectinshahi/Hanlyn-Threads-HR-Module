@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fromFactory } from '@mrg/shared';
 import { anonymous, as, golden, TODAY, useDatabase } from './helpers.js';
-import { AuditLog } from '../src/models/index.js';
+import { AuditLog, Employee, RolePermission } from '../src/models/index.js';
 import { config } from '../src/core/config.js';
 import { seedAudit } from '../src/features/audit/seed.js';
 
@@ -28,6 +28,18 @@ describe('audit log', () => {
     expect((await get('?module=Authentication')).rows).toHaveLength(3); expect((await get('?user=System%20Administrator&q=LOGIN')).rows).toHaveLength(2);
     expect((await get('?q=.*')).rows).toHaveLength(0); expect((await get('?q=(Excel)')).rows).toHaveLength(1);
     await hr.get('/audit?from=yesterday').expect(400);
+  });
+  it('shows a department-limited user nothing about other departments', async () => {
+    const mine = (await Employee.find({ department: 'PRD' }).sort('_id').lean()).map((e) => e._id); const other = (await Employee.findOne({ department: { $ne: 'PRD' } }).lean())._id;
+    const add = (description, extra) => AuditLog.create({ user: 'Someone', action: 'Test', module: 'Scope', description, at: new Date('2026-12-29T09:00:00Z'), ...extra });
+    await add(`own ${mine[0]}`); await add(`two ${mine[0]}, ${mine[1]}`); await add(`other ${other}`); await add(`mixed ${mine[0]} and ${other}`); await add(`longer ${mine[0]}9`); await add('whole company'); await add(`did ${other}`, { userId: 'U-004', user: 'The Manager' });
+    await RolePermission.updateOne({ _id: 'Department Manager' }, { 'modules.audit': 'view' });
+    try {
+      const manager = await as('manager'); const get = async (q) => (await manager.get('/audit').query(q).expect(200)).body; const words = (b) => b.rows.map((r) => r.description.split(' ')[0]).sort();
+      const scoped = await get({ module: 'Scope' }); expect(words(scoped)).toEqual(['did', 'own', 'two']); expect(scoped.users).toEqual(expect.arrayContaining(['Someone', 'The Manager']));
+      expect(words(await get({ module: 'Scope', q: 'mixed' }))).toEqual([]); expect(words(await get({ module: 'Scope', q: 'TWO' }))).toEqual(['two']);
+      expect(words(await (async () => (await (await as('admin')).get('/audit').query({ module: 'Scope' })).body)())).toHaveLength(7);
+    } finally { await RolePermission.updateOne({ _id: 'Department Manager' }, { 'modules.audit': 'none' }); }
   });
   it('says when there are more than 5,000 entries', async () => {
     await AuditLog.insertMany(Array.from({ length: 5000 }, () => ({ user: 'Robot', action: 'Test', module: 'Bulk', description: 'x', at: new Date() })));

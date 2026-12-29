@@ -7,10 +7,11 @@
  * If the server stops in between, the next request that reads the month finishes the work first.
  * A PayrollRecord written by an approval carries that approval's ID, so records of a reversed approval never count.
  */
-import { LOCKED_RUN_STATUSES } from '@mrg/shared';
+import { LOCKED_RUN_STATUSES, fmtMonth } from '@mrg/shared';
+import { changed } from '../../core/bus.js';
 import { conflict } from '../../core/errors.js';
 import { clock } from '../../core/clock.js';
-import { OvertimeDecision, PayrollRecord, PayrollRun } from '../../models/index.js';
+import { OvertimeDecision, PayrollAdjustment, PayrollRecord, PayrollRun } from '../../models/index.js';
 
 let tail = Promise.resolve();
 /** Runs payroll changes one after another, so a check ("is the month locked?") still holds when the change is written. Never nest it. */
@@ -26,6 +27,11 @@ export const employeeNumber = (id) => id.replace('MRG-EMP-', '');
 export const payslipNumber = (month, employeeId) => `PS-${month.replace('-', '')}-${employeeNumber(employeeId)}`;
 const paymentReference = (method, reference, employeeId) => (method === 'Bank Transfer' ? `${reference}/${employeeNumber(employeeId)}` : method);
 
+/** Marks a correction in its history. It stays findable when somebody edits the correction afterwards. */
+export const correctionNote = (month) => `Created from post-approval correction for ${fmtMonth(month)}`;
+/** Corrections raised because this approved month changed, except rejected ones. */
+export const correctionsOf = (month) => ({ status: { $ne: 'Rejected' }, 'history.what': correctionNote(month) });
+
 async function settle(run) {
   const todo = run?.settingsSnapshot?.unsettled;
   if (!todo) return run;
@@ -39,6 +45,9 @@ async function settle(run) {
   if (todo.reversed) {
     await PayrollRecord.deleteMany({ month, 'snapshot.approvalId': todo.reversed });
     await OvertimeDecision.updateMany({ payrollMonth: month, status: 'Added to Payroll' }, { status: 'Approved', payrollMonth: null });
+    // The next approval pays the current figures in full, so a correction on top would pay the difference twice.
+    await PayrollAdjustment.updateMany(correctionsOf(month), { $set: { status: 'Rejected' }, $push: { history: { at: todo.at, by: todo.by, what: `Rejected · approval of ${fmtMonth(month)} was reversed` } } });
+    changed('payroll');
   }
   if (todo.payslips) await issuePayslips(month, await PayrollRecord.find({ month, payslip: null }).distinct('employeeId'), run.processedAt);
   if (todo.payment) {
