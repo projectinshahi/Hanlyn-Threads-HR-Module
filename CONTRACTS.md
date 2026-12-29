@@ -289,7 +289,7 @@ A new or changed `deviceUserId` applies to punches that arrive afterwards; raw p
 | Method and path | Access | Request | Response and notes |
 |---|---|---|---|
 | GET `/machines` | `machines` V | | `{ rows: (Machine & { connection, punchesToday })[] }` |
-| GET `/machines/:id` | `machines` V | | `{ machine: Machine & { connection }, stats: { punchesToday, employeesToday, waiting: number\|null }, errors: [{ at, code, message }], punches: (Punch & { employee })[], syncs: [{ id, at, records, status }] }`. `punches` = today, newest first, duplicates included. `waiting` = punches still on the device |
+| GET `/machines/:id` | `machines` V | | `{ machine: Machine & { connection }, stats: { punchesToday, employeesToday, waiting: number\|null }, errors: [{ at, code, message }], punches: (Punch & { employee })[], syncs: [{ id, at, records, status }] }`. `punches` = today, newest first, duplicates included. `waiting` = punches still on the device, `null` when unknown or for a department-scoped role. A punch from an unknown device user has `employee: null` and `deviceUserId` |
 | POST `/machines` | `machines` E | `{ id, name, serial, location, areaId, floor, type, role, direction, apiDeviceId, connection }` | 201 `Machine` |
 | PUT `/machines/:id` | `machines` E | the same; `id` cannot change | `Machine`. Emits `changed('attendance')` |
 | PATCH `/machines/:id/enabled` | `machines` E | `{ enabled }` | `Machine` |
@@ -414,7 +414,7 @@ Report column `type`: `text date time duration number percent money status`. The
 
 Rules: every route has an access check, also when the menu hides it. Every change writes an audit entry worded as in the prototype, without secrets. Express 5 catches errors in async handlers. `PunchEvent` and `AuditLog` refuse updates and deletes.
 
-**Imports between parts** are limited to: `attendance/service.js` and `isWorkDay`, `holidayOn`, `eventDirection`, `breakDeduction` from `attendance/engine.js` (everyone), and `integration/scheduler.js` (the server start).
+**Imports between parts** are limited to: `attendance/service.js` and `isWorkDay`, `holidayOn`, `eventDirection`, `breakDeduction` from `attendance/engine.js` (everyone), and `integration/scheduler.js` (the server start; `whilePaused` for the demo reset).
 
 ## 8. Client building blocks
 

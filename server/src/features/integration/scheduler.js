@@ -9,6 +9,13 @@ import { loadSettings } from './settings.js';
 
 const EVERY_MS = 15_000;
 
+let round = Promise.resolve(); let paused = false;
+/** Runs work while no device round is running or can start. For replacing the whole database. */
+export async function whilePaused(work) {
+  paused = true;
+  try { await round; return await work(); } finally { paused = false; }
+}
+
 /** One round. Each step and machine is tried on its own, so one failure does not hold up the rest. */
 export async function tick({ onError = (what, e) => console.error(`Device scheduler, ${what}:`, e) } = {}) {
   const attempt = async (what, work) => { try { return await work(); } catch (e) { onError(what, e); return undefined; } };
@@ -35,9 +42,9 @@ async function alertSilentMachines() {
 
 /** @returns {() => Promise<void>} stop function; resolves when a round in progress has finished */
 export function startDeviceScheduler({ everyMs = EVERY_MS } = {}) {
-  let stopped = false; let timer; let round = Promise.resolve();
+  let stopped = false; let timer;
   const onError = (what, e) => { if (!stopped) console.error(`Device scheduler, ${what}:`, e); }; // the database closes while stopping
-  const plan = () => { timer = setTimeout(() => { round = tick({ onError }).finally(() => { if (!stopped) plan(); }); }, everyMs); };
+  const plan = () => { timer = setTimeout(() => { round = (paused ? Promise.resolve() : tick({ onError })).finally(() => { if (!stopped) plan(); }); }, everyMs); };
   plan();
   return () => { stopped = true; clearTimeout(timer); return round; };
 }

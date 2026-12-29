@@ -15,6 +15,7 @@
  *           settings = { baseUrl, authType, token }. message is only shown when ok is false.
  * @property {(machine: object, range: { after: Date, until: Date }) => Promise<RawPunch[]>} fetchPunches
  *           after < at <= until, oldest first. Must return everything in the range or throw: the range is not asked for again.
+ *           Must give up after a time limit of its own; a call that never ends would block every later sync.
  *           Throws DeviceError when the device cannot be reached; code DEVICE_OFFLINE shows the machine as Offline,
  *           any other code as Sync Error. The message is stored and shown, so never put the token in it.
  *           Get the address and token from connectionSettings() in ../settings.js.

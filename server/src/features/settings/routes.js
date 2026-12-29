@@ -13,6 +13,7 @@ import { windowStart } from '../../seed/generate.js';
 import { seedDatabase } from '../../seed/index.js';
 import { breakDeduction } from '../attendance/engine.js';
 import { getSummaries } from '../attendance/service.js';
+import { whilePaused } from '../integration/scheduler.js';
 import { demoOn } from './demo.js';
 
 export const router = Router();
@@ -126,7 +127,7 @@ router.post('/demo/reset', edit, demoOnly, async (req, res) => {
   if (resetting) throw conflict('The demo data is already being reset.');
   resetting = true;
   try {
-    await seedDatabase();
+    await whilePaused(() => seedDatabase());
     // Fresh users start at version 0 again; without this, sessions from before the reset would keep working.
     await User.updateMany({}, { $set: { tokenVersion: Math.floor(Date.now() / 1000) } });
     await audit(req, 'Update', 'Settings', 'All demo data reset');
