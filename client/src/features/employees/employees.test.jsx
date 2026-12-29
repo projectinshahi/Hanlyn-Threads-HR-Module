@@ -61,13 +61,13 @@ describe('employee form', () => {
     expect(calls.filter((c) => c.method === 'POST').at(-1).body).toMatchObject({ id: 'MRG-EMP-005', name: 'New Person', department: 'HR', managerId: '', machineId: '', deviceUserId: '1005', status: 'Active' });
   });
   it('fills in the next free number when someone else took the suggested one', async () => {
-    let next = 5; const { calls } = open({ routes: { ...lists, 'GET /employees/new-defaults': () => ({ id: `MRG-EMP-00${next}`, deviceUserId: `100${next}` }), 'POST /employees': ({ body }) => (body.id === 'MRG-EMP-005' ? fail(400, { code: 'VALIDATION', message: 'x', fields: { id: 'This Employee ID already exists' } }) : body) } });
+    let next = 5; const { calls } = open({ routes: { ...lists, 'GET /employees/new-defaults': () => ({ id: `MRG-EMP-00${next}`, deviceUserId: `100${next}` }), 'POST /employees': ({ body }) => (body.id === 'MRG-EMP-005' ? fail(409, { code: 'DUPLICATE', message: 'x', fields: { id: 'This Employee ID already exists' } }) : body) } });
     fireEvent.click(await screen.findByText('Add Employee')); await screen.findByLabelText(/^Employee ID/); fireEvent.change(field('Full Name'), { target: { value: 'Late Saver' } }); next = 6;
     fireEvent.submit(screen.getByRole('dialog')); await screen.findByText(/Someone else just used that number/); await waitFor(() => expect([field('Employee ID').value, field('Device User ID').value, field('Full Name').value]).toEqual(['MRG-EMP-006', '1006', 'Late Saver']));
     expect(screen.queryByText('This Employee ID already exists')).toBeNull(); fireEvent.submit(screen.getByRole('dialog')); await screen.findByText('Late Saver added'); expect(calls.at(-1)).toBeTruthy();
   });
   it('keeps a clash visible when the number was typed by hand', async () => {
-    open({ routes: { ...lists, 'GET /employees/new-defaults': { id: 'MRG-EMP-005', deviceUserId: '1005' }, 'POST /employees': fail(400, { code: 'VALIDATION', message: 'x', fields: { deviceUserId: 'This device user ID is already mapped to another employee' } }) } });
+    open({ routes: { ...lists, 'GET /employees/new-defaults': { id: 'MRG-EMP-005', deviceUserId: '1005' }, 'POST /employees': fail(409, { code: 'DUPLICATE', message: 'x', fields: { deviceUserId: 'This device user ID is already mapped to another employee' } }) } });
     fireEvent.click(await screen.findByText('Add Employee')); await screen.findByLabelText(/^Employee ID/); fireEvent.change(field('Device User ID'), { target: { value: '1001' } }); fireEvent.submit(screen.getByRole('dialog'));
     await screen.findByText('This device user ID is already mapped to another employee'); expect(field('Device User ID').value).toBe('1001');
   });

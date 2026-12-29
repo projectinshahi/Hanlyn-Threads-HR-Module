@@ -4,7 +4,7 @@ import { Department, Employee } from '../../models/index.js';
 import { requires, scopeOf } from '../../core/auth.js';
 import { audit } from '../../core/audit.js';
 import { clock } from '../../core/clock.js';
-import { badRequest, forbidden, notFound } from '../../core/errors.js';
+import { forbidden, formError, notFound } from '../../core/errors.js';
 import { parse, z } from '../../core/validate.js';
 import { getSummaries } from '../attendance/service.js';
 import { toRef } from '../employees/service.js';
@@ -49,7 +49,7 @@ async function readForm(req, current = null) {
     if (!head || (scopeOf(req) && head.department !== scopeOf(req))) fields.headId = 'This employee does not exist';
     else if (head.status !== 'Active') fields.headId = 'This employee is inactive';
   }
-  if (Object.keys(fields).length) throw badRequest(Object.values(fields)[0], fields);
+  if (Object.keys(fields).length) throw formError(fields, [CODE_TAKEN, NAME_TAKEN]);
   return { code, values, head };
 }
 
@@ -58,7 +58,7 @@ async function reportClash(saving) {
   try { return await saving; } catch (e) {
     if (e.code !== 11000) throw e;
     const fields = e.keyPattern?.name ? { name: NAME_TAKEN } : { code: CODE_TAKEN };
-    throw badRequest(Object.values(fields)[0], fields);
+    throw formError(fields, [CODE_TAKEN, NAME_TAKEN]);
   }
 }
 

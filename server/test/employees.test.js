@@ -84,7 +84,7 @@ describe('adding', () => {
     await (await as('admin', { preview: 'Management' })).post('/employees').send(form()).expect(403);
   });
   it('reports every wrong field with the prototype’s message', async () => {
-    const hr = await as('hr'); const send = async (extra) => { const r = await hr.post('/employees').send(form(extra)); expect(r.status, JSON.stringify(extra)).toBe(400); return r.body.error.fields; };
+    const hr = await as('hr'); const send = async (extra) => { const r = await hr.post('/employees').send(form(extra)); expect(r.status, JSON.stringify(r.body.error)).toBe(Object.values(r.body.error.fields).every((m) => /already|exists$/.test(m)) ? 409 : 400); return r.body.error.fields; };
     expect((await hr.post('/employees').send({})).body.error).toMatchObject({ code: 'VALIDATION', fields: { id: 'Employee ID is required', name: 'Enter the full name', email: 'Email is required', phone: 'Enter a 10-digit Indian mobile number', department: 'Select a department', designation: 'Designation is required', joinDate: 'Joining date is required', deviceUserId: 'Device user ID must be 3–8 digits' } });
     const cases = [
       [{ id: 'EMP-1' }, 'id', 'Use the format MRG-EMP-001'], [{ id: '' }, 'id', 'Employee ID is required'], [{ id: 'mrg-emp-001' }, 'id', 'This Employee ID already exists'],
@@ -114,13 +114,13 @@ describe('free numbers', () => {
   it('lets one of several people saving the same number win and tells the others which field clashed', async () => {
     const hr = await as('hr'); const next = (await hr.get('/employees/new-defaults')).body;
     const sent = await Promise.all(Array.from({ length: 6 }, () => hr.post('/employees').send(form(next))));
-    expect(sent.map((r) => r.status).sort()).toEqual([201, 400, 400, 400, 400, 400]);
-    for (const r of sent.filter((x) => x.status === 400)) expect(r.body.error.fields.id || r.body.error.fields.deviceUserId).toMatch(/already/);
+    expect(sent.map((r) => r.status).sort()).toEqual([201, 409, 409, 409, 409, 409]);
+    for (const r of sent.filter((x) => x.status === 409)) expect(r.body.error.fields.id || r.body.error.fields.deviceUserId).toMatch(/already/);
     const again = (await hr.get('/employees/new-defaults')).body; expect(again.id).not.toBe(next.id);
     await hr.post('/employees').send(form(again)).expect(201);
     // different IDs, same device number
-    const pair = await Promise.all([1, 2].map(() => hr.post('/employees').send(form({ deviceUserId: '654321' })))); expect(pair.map((r) => r.status).sort()).toEqual([201, 400]);
-    expect(pair.find((r) => r.status === 400).body.error.fields).toEqual({ deviceUserId: 'This device user ID is already mapped to another employee' });
+    const pair = await Promise.all([1, 2].map(() => hr.post('/employees').send(form({ deviceUserId: '654321' })))); expect(pair.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(pair.find((r) => r.status === 409).body.error.fields).toEqual({ deviceUserId: 'This device user ID is already mapped to another employee' });
   });
 });
 

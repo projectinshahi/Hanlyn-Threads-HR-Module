@@ -8,6 +8,12 @@ export const forbidden = (message = 'Your role does not have permission for this
 export const notFound = (message = 'Not found, or outside your access.') => new ApiError(404, 'NOT_FOUND', message);
 export const conflict = (message, code = 'CONFLICT') => new ApiError(409, code, message);
 
+/** Refuses a form. 409 DUPLICATE when the only problem is that values are taken (`taken` = those messages), otherwise 400. */
+export const formError = (fields, taken = []) => {
+  const messages = Object.values(fields);
+  return messages.every((m) => taken.includes(m)) ? new ApiError(409, 'DUPLICATE', messages[0], fields) : badRequest(messages[0], fields);
+};
+
 export const notFoundHandler = (req, _res, next) => next(new ApiError(404, 'NOT_FOUND', `No such endpoint: ${req.method} ${req.baseUrl}${req.path}`));
 
 // eslint-disable-next-line no-unused-vars

@@ -40,7 +40,7 @@ describe('GET /departments', () => {
 
 describe('changing departments', () => {
   it('checks the form', async () => {
-    const hr = await as('hr'); const fields = async (extra) => { const r = await hr.post('/departments').send(form(extra)); expect(r.status).toBe(400); return r.body.error.fields; };
+    const hr = await as('hr'); const fields = async (extra) => { const r = await hr.post('/departments').send(form(extra)); expect(r.status, JSON.stringify(r.body.error)).toBe(Object.values(r.body.error.fields).every((m) => /already|exists$/.test(m)) ? 409 : 400); return r.body.error.fields; };
     expect(await fields({ name: ' x ', code: 'P1' })).toEqual({ name: 'Department name is required', code: 'Use 2–5 letters' });
     expect(await fields({ name: 'production' })).toEqual({ name: 'A department with this name exists' });
     expect(await fields({ code: 'prd' })).toEqual({ code: 'This code is already used' });
@@ -56,7 +56,7 @@ describe('changing departments', () => {
   });
   it('lets only one of two people add the same department', async () => {
     const hr = await as('hr'); const sent = await Promise.all([1, 2, 3].map(() => hr.post('/departments').send(form({ code: 'DYE', name: 'Dyeing' }))));
-    expect(sent.map((r) => r.status).sort()).toEqual([201, 400, 400]); for (const r of sent.filter((x) => x.status === 400)) expect(Object.keys(r.body.error.fields).length).toBeGreaterThan(0);
+    expect(sent.map((r) => r.status).sort()).toEqual([201, 409, 409]); for (const r of sent.filter((x) => x.status === 409)) expect(Object.keys(r.body.error.fields).length).toBeGreaterThan(0);
   });
   it('edits, keeping the code', async () => {
     const hr = await as('hr'); const head = employees.find((e) => e.dept === 'QC' && e.status === 'Active');

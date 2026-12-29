@@ -2,7 +2,7 @@
 import { EMPLOYEE_CATEGORIES } from '@mrg/shared';
 import { Department, Employee, Machine } from '../../models/index.js';
 import { scopeOf } from '../../core/auth.js';
-import { badRequest } from '../../core/errors.js';
+import { formError } from '../../core/errors.js';
 import { parse, z, zDate } from '../../core/validate.js';
 
 export const toRef = (e) => ({ id: e._id, name: e.name, department: e.department, designation: e.designation, category: e.category });
@@ -30,7 +30,7 @@ const schema = z.object({
   status: z.enum(['Active', 'Inactive'], 'Select a status'),
 });
 
-const failWith = (fields) => { throw badRequest(Object.values(fields)[0], fields); };
+const failWith = (fields) => { throw formError(fields, [ID_TAKEN, EMAIL_TAKEN, DEVICE_TAKEN]); };
 
 /** Checks a submitted form and returns the values to store. `current` is the stored employee when editing. */
 export async function readForm(req, current = null) {
