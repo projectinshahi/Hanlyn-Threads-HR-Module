@@ -1,7 +1,7 @@
 /** The salary engine alone, with small cases worked out by hand. */
 import { describe, expect, it } from 'vitest';
 import { defaultPayrollSettings, monthDates, weekday } from '@mrg/shared';
-import { attendanceForPay, componentAmounts, computePay, payTotals, salaryFor } from '../src/features/payroll/engine.js';
+import { attendanceForPay, componentAmounts, computePay, hoursOf, payTotals, salaryFor } from '../src/features/payroll/engine.js';
 
 // June 2026: 30 days, 4 Sundays (7, 14, 21, 28) and one holiday (Mon 15) = 25 working days.
 const MONTH = '2026-06'; const rules = { start: '09:00', end: '18:00', weeklyOff: [0], holidays: [{ date: '2026-06-15', name: 'Holiday' }] };
@@ -143,3 +143,5 @@ describe('components, salary history and totals', () => {
   });
   it('totals wages, not the notional gross, for daily staff', () => expect(payTotals([{ ...pay({ '01': NONE }, { salary: daily }), status: 'Paid' }, { ...pay(), status: 'Needs Review' }])).toMatchObject({ employees: 2, gross: 41800, net: 41800, needsReview: 1, approved: 1, processed: 1, paid: 1 }));
 });
+
+it.each([[8222.7, 137.05], [9134.099999999999, 152.24], [8646.900000000003, 144.12], [8222.69, 137.04], [480, 8], [0, 0]])('%s minutes are %s hours', (minutes, hours) => { expect(hoursOf(minutes)).toBe(hours); });

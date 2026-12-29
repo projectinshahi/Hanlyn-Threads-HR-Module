@@ -25,7 +25,7 @@ export default async function run(app, check) {
 
   const daily = await open(app, 'hr', '/attendance/daily');
   check('daily: all people counted', await daily.getByRole('button', { name: 'All 248' }).isVisible()); check('daily: present (all)', await daily.getByRole('button', { name: 'Present (all) 210' }).isVisible());
-  await daily.getByRole('button', { name: /^Absent/ }).click(); check('daily: status in the address', daily.url().endsWith('status=Absent')); check('daily: 21 absent', (await daily.locator('.pager').innerText()).includes('of 21'));
+  await daily.getByRole('button', { name: /^Absent/ }).click(); check('daily: status in the address', daily.url().endsWith('status=Absent')); await daily.locator('.pager', { hasText: 'of 21' }).waitFor(); check('daily: 21 absent', true);
   await daily.getByRole('button', { name: /^All/ }).click(); await daily.getByPlaceholder('Employee name or ID').pressSequentially('mrg-emp-001'); await daily.locator('.pager', { hasText: 'of 1Rows' }).waitFor();
   check('daily: search keeps every letter typed', (await daily.getByPlaceholder('Employee name or ID').inputValue()) === 'mrg-emp-001'); await daily.locator('table.t tbody tr').first().click();
   await daily.locator('.modal .tli').first().waitFor(); check('day pop-up: timeline and explanation', (await count(daily, '.modal .tli')) === 5 && (await daily.locator('.modal').innerText()).includes('Inside now')); await check.shot(daily, 'attendance-day');

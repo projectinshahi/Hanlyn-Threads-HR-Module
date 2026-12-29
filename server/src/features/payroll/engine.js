@@ -9,6 +9,8 @@ import { holidayOn, isWorkDay } from '../attendance/engine.js';
 const NIGHT_BEFORE_MINUTE = 300; // a punch before 05:00 AM is unusual
 const LONG_DAY_MINUTES = 13 * 60;
 const plural = (n) => (n > 1 ? 's' : '');
+/** Hours with two decimals. The sum of a month carries tiny float errors, which must not decide a tie like 137.045 h. */
+export const hoursOf = (minutes) => Math.round(Number(((minutes * 100) / 60).toFixed(6))) / 100;
 const sum = (lines) => lines.reduce((s, x) => s + x.amount, 0);
 
 /** "ICICI Bank ••••5565", the payment method for cash and cheque, or a dash. */
@@ -134,7 +136,7 @@ export function computePay({ employee, month, input: att, salary, template, adju
     if (earlyDays) deduct('EARLY', `Early Departure Deduction (${earlyDays} day)`, r2(daily * earlyDays));
   } else {
     hourly = salary.hourly; daily = hourly * cfg.ot.shift; gross = r2(daily * att.workDays);
-    const hours = r2(att.workMinutes / 60);
+    const hours = hoursOf(att.workMinutes);
     earnings.push({ code: 'WAGES', name: `Hourly Wages (${hours} h × ${inr(hourly)})`, amount: r2(hours * hourly) });
   }
   const earnedBase = monthly ? gross : earnings[0].amount;
@@ -189,7 +191,7 @@ export function computePay({ employee, month, input: att, salary, template, adju
     month, salaryId: String(salary._id), type: salary.type, templateId: salary.templateId, templateName: template?.name || '',
     gross: r2(gross), basisDays, dailyRate: r2(daily), hourlyRate: r2(hourly),
     attendance: { calendarDays: att.calendarDays, workDays: att.workDays, present: att.present, half: att.half, halfOff: att.halfOff, paidLeave: att.paidLeave, unpaidLeave: att.unpaidLeave, absent: att.absent, incomplete: att.incomplete, incompletePending: att.incompletePending,
-      late: att.late, early: att.early, workHours: r2(att.workMinutes / 60), notJoined: att.notJoined, upcoming: att.upcoming, overtimePending },
+      late: att.late, early: att.early, workHours: hoursOf(att.workMinutes), notJoined: att.notJoined, upcoming: att.upcoming, overtimePending },
     paidDays: r2(att.workDays - unpaidDays - absentDays - halfLoss - att.notJoined - att.upcoming),
     earnings, deductions, overtimeHours, overtimeAmount, totalEarnings, totalDeductions, rounding: r2(net - raw), net, flags,
     paymentMethod: salary.paymentMethod, bankMasked: maskAccount(salary),

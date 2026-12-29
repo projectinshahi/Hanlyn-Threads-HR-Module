@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fromFactory, addDays } from '@mrg/shared';
 import { AttendanceReview, AuditLog, OvertimeDecision, PayrollAdjustment, PayrollRun, SalaryRecord, SalaryTemplate } from '../src/models/index.js';
 import { payTotals } from '../src/features/payroll/engine.js';
+import { loadMonth } from '../src/features/payroll/service.js';
 import { as, golden, useDatabase } from './helpers.js';
 
 useDatabase();
@@ -24,17 +25,37 @@ const actual = (r) => {
 };
 /** People whose figures change because of the owner's decision Q1 (half day on an off day). Nothing else may differ. */
 const Q1 = {};
+/**
+ * Month totals exactly on a tie, like 152.235 h, are always rounded up. In the prototype floating-point noise decided, so it
+ * was sometimes 0.01 h lower. These hourly-paid people get that 0.01 h more; for everybody else only the hours shown differ.
+ */
+const TIES_PAID = { '2026-12': ['MRG-EMP-158', 'MRG-EMP-238'] };
+const onTie = (minutes) => Math.abs((((minutes * 100) / 60) % 1) - 0.5) < 1e-6;
+/** The golden record with the tie rounded up. Only allowed where the exact minutes prove the tie. */
+function withTie(want, got, minutes, paid) {
+  if (got.attendance.workHours === want.attendance.workHours) return want;
+  expect(onTie(minutes), `${want.employee}: hours differ without a tie`).toBe(true); expect(got.attendance.workHours - want.attendance.workHours).toBeCloseTo(0.01, 6);
+  const next = { ...want, attendance: { ...want.attendance, workHours: got.attendance.workHours } };
+  if (want.type !== 'Hourly Wage') return next;
+  paid.push(want.employee);
+  const [wages, ...others] = want.earnings; const amount = Math.round(got.attendance.workHours * want.hourlyRate * 100) / 100; const more = amount - wages.amount;
+  expect(more).toBeCloseTo(0.01 * want.hourlyRate, 2); expect(others).toEqual([]); expect(want.deductions).toEqual([]);
+  return { ...next, earnings: [{ ...wages, name: wages.name.replace(String(want.attendance.workHours), String(got.attendance.workHours)), amount }], totalEarnings: amount, net: Math.round(amount), rounding: Math.round((Math.round(amount) - amount) * 100) / 100 };
+}
 
 describe('answer key', () => {
   it.each(Object.keys(g.payroll))('matches every record of %s', async (month) => {
     const { body } = await (await as('admin')).get(`/payroll/runs/${month}`).expect(200); const want = g.payroll[month];
     expect(body.status).toBe(want.status); expect(body.rows).toHaveLength(want.records.length); expect(body.rows.length).toBe(244);
-    const differing = [];
-    body.rows.forEach((r, i) => { try { expect(actual(r)).toEqual(expected(want.records[i])); } catch (e) { differing.push(r.employee.id); if (!Q1[month]?.includes(r.employee.id)) throw e; } });
-    expect(differing).toEqual(Q1[month] || []);
+    const differing = []; const paid = []; const view = await loadMonth(month, null); const extra = { earn: 0, net: 0 };
+    body.rows.forEach((r, i) => { try {
+      const plain = expected(want.records[i]); const e = withTie(plain, r, view.people.get(r.employee.id).input.workMinutes, paid); extra.earn += e.totalEarnings - plain.totalEarnings; extra.net += e.net - plain.net;
+      expect(actual(r)).toEqual(e);
+    } catch (e) { differing.push(r.employee.id); if (!Q1[month]?.includes(r.employee.id)) throw e; } });
+    expect(differing).toEqual(Q1[month] || []); expect(paid).toEqual(TIES_PAID[month] || []);
     expect(body.rows.filter((r) => r.attendance.halfOff).map((r) => r.employee.id)).toEqual(Q1[month] || []);
     expect(body.missing.map((e) => e.id)).toEqual(want.missing);
-    if (!Q1[month]) { const t = want.totals; const near = (a, b) => expect(a).toBeCloseTo(b, 2); near(body.totals.gross, t.gross); near(body.totals.earnings, t.earn); near(body.totals.deductions, t.ded); near(body.totals.net, t.net); near(body.totals.overtime, t.ot); near(body.totals.overtimeHours, t.otH); expect([body.totals.needsReview, body.totals.approved, body.totals.processed, body.totals.paid]).toEqual([t.review, t.approved, t.processed, t.paid]); }
+    if (!Q1[month]) { const t = want.totals; const near = (a, b) => expect(a).toBeCloseTo(b, 2); near(body.totals.gross, t.gross + extra.earn); near(body.totals.earnings, t.earn + extra.earn); near(body.totals.deductions, t.ded); near(body.totals.net, t.net + extra.net); near(body.totals.overtime, t.ot); near(body.totals.overtimeHours, t.otH); expect([body.totals.needsReview, body.totals.approved, body.totals.processed, body.totals.paid]).toEqual([t.review, t.approved, t.processed, t.paid]); }
     expect(body.totals).toEqual(payTotals(body.rows));
   });
   it('matches every overtime entry', async () => {

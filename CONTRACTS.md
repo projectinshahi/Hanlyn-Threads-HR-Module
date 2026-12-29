@@ -348,7 +348,7 @@ OvertimeRow  { employee: EmployeeRef, date, holiday, exit, potentialHours, appro
 | GET `/payroll/salaries/:employeeId` | `paySetup` V | | `{ employee, current: Salary\|null, upcoming, history: Salary[], breakdown: PayLine[], dailyRate, hourlyRate, latest: PayRecord\|null, defaults, earliestMonth, lockedUpTo, payroll: [{ month, status, totalEarnings, totalDeductions, net }] }` |
 | POST `/payroll/salaries/:employeeId` | `paySetup` E | `Salary` fields plus `accountNumber`, `ifsc` | 201 `Salary`. Always a new row; only the last 4 digits are kept. 409 `MONTH_LOCKED` |
 | POST `/payroll/salaries/:employeeId/preview` | `paySetup` V | `{ type, templateId, gross, daily, hourly, otMultiplier }` | `{ lines, dailyRate, hourlyRate, overtimeRate, error }` |
-| GET `/payroll/runs/:month` | `payRun` V | | `{ run: Run\|null, status, totals, rows: PayRecord[], missing: EmployeeRef[], leftOut: EmployeeRef[], pendingAdjustments, duplicates, unusual, eligible }` |
+| GET `/payroll/runs/:month` | `payRun` V | | `{ run: Run\|null, status, totals, rows: PayRecord[], missing: EmployeeRef[], leftOut: EmployeeRef[], exceptions: [{ employeeId, days: [{ date, type }] }], absentPolicy, pendingAdjustments, duplicates, unusual, eligible }` |
 | POST `/payroll/runs/:month/generate` | `payRun` E | | 201, the same. 409 `ALREADY_GENERATED` |
 | POST `/payroll/runs/:month/recalculate` | `payRun` E | | the same. From Draft or Calculated |
 | POST `/payroll/runs/:month/submit` | `payRun` E | | the same → Under Review |
@@ -358,7 +358,7 @@ OvertimeRow  { employee: EmployeeRef, date, holiday, exit, potentialHours, appro
 | POST `/payroll/runs/:month/process` | `payRun` E or `payslips` E | | the same → Processed; numbers the payslips |
 | POST `/payroll/runs/:month/pay` | `payRun` E | `{ date, reference }` | the same → Paid. Only from Processed |
 | POST `/payroll/runs/:month/exceptions` | `payRun` E **and** `attendance` E | `{ employeeIds, remark }` | `{ reviewed }`, through `createReviews()` |
-| GET `/payroll/records/:month/:employeeId` | `payRun` V, `paySetup` V or `payslips` V | | `{ record: PayRecord, changed: { net, difference }\|null, days: [{ date, record: DayRecord\|null, treatment }]\|null, policy, pendingDays: [{ date, type }] }`. `changed` = what a frozen record would be today |
+| GET `/payroll/records/:month/:employeeId` | `payRun` V, `paySetup` V or `payslips` V | | `{ record: PayRecord, changed: { net, difference }\|null, days: [{ date, record: DayRecord\|null, treatment }]\|null, policy, pendingDays: [{ date, type }] }`. `changed` = what a frozen record would be today; it also has `corrected`, the amount already carried to other months |
 | POST `/payroll/records/:month/:employeeId/approve` | `payApprove` E | | `PayRecord`, frozen. Run must be Calculated or Under Review |
 | POST `/payroll/records/:month/:employeeId/correction` | `payRun` E | | 201 `Adjustment` in the next open month. The server works out the amount |
 | GET `/payroll/overtime` `?month` | `payRun` V | | `{ month, locked, rows: OvertimeRow[], policy: { min, block } }` |
@@ -370,11 +370,12 @@ OvertimeRow  { employee: EmployeeRef, date, holiday, exit, potentialHours, appro
 | GET `/payroll/payslips` `?month` | `payslips` V | | `{ month, status, rows: PayRecord[] }`, frozen records only |
 | GET `/payroll/payslips/:month/:employeeId` | `payslips` V | | `{ record: PayRecord, statutoryConfigured, period: { from, to } }`. 409 `NOT_PROCESSED` |
 | POST `/payroll/payslips/:month` | `payslips` E | `{ employeeId? }`, all when missing | `{ generated }`. Run must be approved |
-| GET `/payroll/reports/:id` `?month&year&department&employeeId&status` | `payReports` V | | `{ title, columns, rows, chart, months }`, same table shape as F's reports. `id`: `summary emp dept attded ot lop adv loan net paystat` |
+| POST `/payroll/payslips/:month/:employeeId/downloaded` | `payslips` V | | `{ ok: true }`; writes the audit entry for a payslip PDF, which the browser makes |
+| GET `/payroll/reports/:id` `?month&year&department&employeeId&status` | `payReports` V | | `{ title, columns, rows, chart, months, years, employees }`, same table shape as F's reports. `id`: `summary emp dept attded ot lop adv loan net paystat` |
 | GET `/payroll/settings` | `paySettings` V | | `PayrollSettings` as `defaultPayrollSettings()` in `shared/src/constants.js` |
-| PUT `/payroll/settings/:section` | `paySettings` E | the fields of `period`, `attendance`, `overtime`, `salary` or `statutory` | `PayrollSettings` |
+| PUT `/payroll/settings/:section` | `paySettings` E | the fields of `period`, `attendance`, `overtime`, `salary` or `statutory` | `PayrollSettings` plus `impact`, the effect on open payroll |
 
-**Status flow.** Not Generated → Calculated → Under Review → Approved → Processed → Paid. Reopen goes Under Review → Draft, then Recalculate → Calculated. Any other step is 409 `WRONG_STATUS`. Two people acting at once: the second gets 409.
+**Status flow.** Not Generated → Calculated → Under Review → Approved → Processed → Paid. Reopen goes Under Review → Draft, then Recalculate → Calculated; a Draft cannot be submitted directly. Run steps, templates and payroll settings belong to the whole company: 403 for a department-limited user. Any other step is 409 `WRONG_STATUS`. Two people acting at once: the second gets 409.
 
 **Salary engine**, `payroll/engine.js`, pure:
 
@@ -384,7 +385,7 @@ computePay({ employee, month, input, salary, template, adjustments, settings }) 
 componentAmounts(components, gross)                                                         // -> PayLine[]
 ```
 
-It reads days from C's `getDayRecords()` and never works out attendance itself. The order of steps and rounding follows `payAtt`, `payCompute` and `compsFor` in the prototype and must reproduce `golden-payroll.json` to the paisa. Statutory deductions apply only when `on` **and** `verified`; switching one on without verifying it is a 400.
+It reads days from C's `getDayRecords()` and never works out attendance itself. The order of steps and rounding follows `payAtt`, `payCompute` and `compsFor` in the prototype and must reproduce `golden-payroll.json` to the paisa. One exception: month hours exactly on a rounding tie are always rounded up, where the prototype depended on floating-point noise. That adds 0.01 h (₹0.95) for two hourly employees in the demo's December. Statutory deductions apply only when `on` **and** `verified`; switching one on without verifying it is a 400.
 
 ### F — Insights
 

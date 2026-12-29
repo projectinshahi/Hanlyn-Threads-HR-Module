@@ -20,7 +20,7 @@ export default function PayrollSettingsPage() {
   const query = useApi('/payroll/settings'); const [f, setF] = useFilters({ tab: 'period' }); const tab = SECTION[f.tab] ? f.tab : 'period';
   return <>
     <PageHead title="Payroll Settings" text="Payroll period, attendance treatment, overtime, salary and statutory rules. Changes apply to draft payroll; approved payroll stays as approved." />
-    <div className="pay-tabs"><Tabs items={TABS} value={tab} onChange={(v) => setF({ tab: v })} /></div>
+    <Tabs items={TABS} value={tab} onChange={(v) => setF({ tab: v })} />
     <Loaded query={query}>{(c) => { const saved = PICK[tab](c); return <Section key={tab + JSON.stringify(saved)} tab={tab} saved={saved} settings={c} />; }}</Loaded>
   </>;
 }

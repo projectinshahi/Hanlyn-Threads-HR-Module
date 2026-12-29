@@ -1,6 +1,5 @@
 .kv.four{grid-template-columns:repeat(4,minmax(0,auto));gap:4px 18px}
 .cstep div div b{display:inline}
-.pay-tabs .tabs button{flex:none}
 @media(max-width:720px){.kv.four{grid-template-columns:repeat(2,minmax(0,auto))}}
 /* Prints only the payslip, in light colours, whatever theme is on. The class is set while printing. */
 @media print{
