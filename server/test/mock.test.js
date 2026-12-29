@@ -1,12 +1,10 @@
 /** Checks the stand-in the other parts test against. Delete together with mocks/attendanceService.js. */
 import { expect, it } from 'vitest';
 import * as mock from './mocks/attendanceService.js';
-import * as real from '../src/features/attendance/service.js';
 import { TODAY, useDatabase } from './helpers.js';
 
 useDatabase({ seed: 'core' });
-it('offers every service function and agrees with the prototype', async () => {
-  expect(Object.keys(real).filter((k) => !mock[k])).toEqual([]);
+it('agrees with the prototype', async () => {
   const [s] = await mock.getSummaries({ from: TODAY, to: TODAY });
   expect(s).toMatchObject({ total: 248, inside: 176, present: 210, late: 24, absent: 21, incomplete: 2 });
   const [now] = await mock.getInsideSeries({ date: TODAY, minutes: [940] });

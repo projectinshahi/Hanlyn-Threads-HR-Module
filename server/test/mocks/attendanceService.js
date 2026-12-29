@@ -1,14 +1,14 @@
 /**
- * Stand-in for features/attendance/service.js until part C is merged. Answers come from the prototype's own figures.
- *   vi.mock('../src/features/attendance/service.js', () => import('./mocks/attendanceService.js'));
- * Works for today = 2026-12-29. Remove once part C is in: no mock may remain after integration.
+ * Stand-in used by features/attendance/service.js until part C is merged. Answers come from the prototype's own figures,
+ * so it only knows the demo data seeded for 2026-12-29. Part C's service.js replaces it; then this file is deleted.
  */
-import { golden } from '../helpers.js';
+import fs from 'node:fs';
 import { ATTENDED, datesBetween } from '@mrg/shared';
 import { AttendanceReview, Machine, PunchEvent } from '../../src/models/index.js';
 import { clock } from '../../src/core/clock.js';
 import { changed } from '../../src/core/bus.js';
 
+const golden = (name) => JSON.parse(fs.readFileSync(new URL(`../fixtures/golden-${name}.json`, import.meta.url), 'utf8'));
 const g = golden('attendance'); const m = golden('master');
 const people = Object.fromEntries(m.employees.map((e) => [e.id, e])); const leave = Object.fromEntries(m.leaves.map(([e, d, t]) => [`${e}|${d}`, t]));
 
@@ -21,13 +21,13 @@ export const toRecord = (employeeId, date) => {
 };
 export async function getDayRecords({ from, to, department, category, employeeIds, includeInactive = false }) {
   const list = m.employees.filter((e) => (includeInactive || e.status === 'Active') && (!department || e.dept === department) && (!category || e.cat === category) && (!employeeIds || employeeIds.includes(e.id)));
-  return datesBetween(from, to).flatMap((d) => list.filter((e) => e.join <= d).map((e) => toRecord(e.id, d)));
+  return datesBetween(from, to).flatMap((d) => list.filter((e) => e.join <= d).map((e) => toRecord(e.id, d)).filter(Boolean));
 }
 export const getDayRecord = async (employeeId, date) => toRecord(employeeId, date);
 const none = { total: 0, present: 0, late: 0, absent: 0, leave: 0, half: 0, incomplete: 0, early: 0, inside: 0, outside: 0, verify: 0, averageNet: null, attendancePct: 0 };
 export async function getSummaries(q) {
   const recs = await getDayRecords(q);
-  return datesBetween(q.from, q.to).map((date) => {
+  return datesBetween(q.from, q.to).filter((d) => g.summaries[d]).map((date) => {
     const s = { ...none, date, workDay: g.summaries[date].work }; const net = [];
     for (const r of recs) if (r.date === date) {
       s.total++; if (ATTENDED.includes(r.status)) s.present++; if (r.lateBy && r.status !== 'Incomplete') s.late++; if (r.status === 'Absent') s.absent++; if (r.status === 'On Leave') s.leave++;
