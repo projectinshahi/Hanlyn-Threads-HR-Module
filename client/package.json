@@ -1,0 +1,33 @@
+{
+  "name": "@mrg/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "node e2e/run.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@mrg/shared": "^0.1.0",
+    "@tanstack/react-query": "^5.109.0",
+    "chart.js": "^4.6.4",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "write-excel-file": "^4.1.24"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^29.1.1",
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
+  }
+}
