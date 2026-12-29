@@ -8,6 +8,7 @@ check.shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
 try {
   for (const f of fs.readdirSync(new URL('.', import.meta.url)).filter((x) => x.endsWith('.e2e.mjs') && (!only || x.includes(only)))) {
     try { await (await import(`./${f}`)).default(app, check); } catch (e) { check(f, false, e.message); }
+    await app.closePages();
   }
   check('no browser errors', !app.errors.length, `\n  ${app.errors.join('\n  ')}`);
 } finally { await app.stop(); }

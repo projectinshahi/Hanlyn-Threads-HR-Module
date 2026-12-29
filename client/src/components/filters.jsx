@@ -1,4 +1,5 @@
 /** Filter controls. Each calls onChange(value). */
+import { useEffect, useRef, useState } from 'react';
 import { EMPLOYEE_CATEGORIES } from '@mrg/shared';
 import { useApp } from '../app/AppContext.jsx';
 import { Icon } from './Icon.jsx';
@@ -10,7 +11,17 @@ export const Select = ({ value, onChange, options, all, label, ...p }) => (
     {options.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return <option key={v} value={v}>{l}</option>; })}
   </select>
 );
-export const SearchInput = ({ value, onChange, placeholder }) => <div className="sinp"><Icon n="search" /><input className="inp" type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} /></div>;
+/** Keeps its own text: a filter in the address follows a moment later, and letters typed in between would be lost. */
+export function SearchInput({ value, onChange, placeholder }) {
+  const [text, setText] = useState(value); const sent = useRef([]); // values on their way to the address
+  useEffect(() => {
+    const i = sent.current.indexOf(value);
+    if (i < 0) setText(value); // changed by a link, a button or the back button
+    sent.current = sent.current.slice(i + 1);
+  }, [value]);
+  return <div className="sinp"><Icon n="search" /><input className="inp" type="search" value={text} placeholder={placeholder} aria-label={placeholder}
+    onChange={(e) => { sent.current.push(e.target.value); setText(e.target.value); onChange(e.target.value); }} onBlur={() => { sent.current = []; }} /></div>;
+}
 export function DateInput({ value, onChange, label, min, max }) {
   const { clock } = useApp();
   return <input type="date" className="inp" value={value} min={min} max={max ?? clock.date} aria-label={label} title={label} onChange={(e) => e.target.value && onChange(e.target.value)} />;

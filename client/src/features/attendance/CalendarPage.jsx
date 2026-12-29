@@ -12,8 +12,6 @@ const COMPANY_LEGEND = [['Present', '≥ 85% present'], ['Incomplete', '75–85%
 /** Colour of an employee's day; every other status counts as present. */
 const STATUS_COLOR = { 'On Leave': 'Leave', 'Weekly Off': 'Off', Holiday: 'Holiday', Incomplete: 'Incomplete', Absent: 'Absent', 'Not Joined': 'Off' };
 
-/** The stylesheet's .cs-* colours lose against `.cal .d`, so the squares set them here. On a phone the colour is all they show. */
-const BACKGROUND = { Present: 'green', Absent: 'red', Leave: 'purple', Holiday: 'grey', Off: 'grey', Incomplete: 'orange' };
 
 /** What one square shows: { color, lines } */
 function describe({ record, summary, workDay, holiday }) {
@@ -26,7 +24,7 @@ function Square({ day, today, onOpen }) {
   const number = <span className="n">{+day.date.slice(8)}</span>;
   if (!day.record && !day.summary) return <div className="d na">{number}<span className="s muted">{day.date > today ? 'Upcoming' : 'No data'}</span></div>;
   const { color, lines } = describe(day);
-  return <button type="button" className={`d cs-${color}${day.date === today ? ' today' : ''}`} title={fmtDate(day.date)} style={{ background: `var(--${BACKGROUND[color]}-s)` }} onClick={() => onOpen(day.date)}>{number}{lines.filter(Boolean).map((line, i) => <span className="s" key={i}>{line}</span>)}</button>;
+  return <button type="button" className={`d cs-${color}${day.date === today ? ' today' : ''}`} title={fmtDate(day.date)} onClick={() => onOpen(day.date)}>{number}{lines.filter(Boolean).map((line, i) => <span className="s" key={i}>{line}</span>)}</button>;
 }
 
 /** Totals of one day for the whole company, or the caller's department. */

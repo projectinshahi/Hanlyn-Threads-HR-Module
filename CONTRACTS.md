@@ -125,7 +125,7 @@ Summary      { date, workDay, total, present, late, absent, leave, half, incompl
              // present counts Present + Late + Half Day + Incomplete. attendancePct = present / total * 100
 EmployeeSummary { employeeId, workDays, present, absent, leave, late, early, half, incomplete,
                daysCounted, averageNet: number|null, attendancePct, totalInside, totalNet }
-             // counts and averages use working days only; totalInside/totalNet use every day
+             // counts and averages use working days only; totalInside/totalNet use every finished day (a day still in progress is left out)
              // attendancePct = (present - half * 0.5) / workDays * 100
 
 Punch        { id, eventId, machineId, employeeId, date, minute, at, rawState: "IN"|"OUT"|null,
@@ -187,7 +187,8 @@ TimelineItem = { kind: "punch", minute, machineId, eventId, direction, duplicate
 
 ```js
 getDayRecords({ from, to, department, category, employeeIds, includeInactive = false })  // -> DayRecord[]
-        // ordered by date, then employee ID. Leaves out days before joining, before the first punch in the register, and after today.
+        // ordered by date, then employee ID. Leaves out days before joining, before the first date with data, and after today.
+        // First date with data: the first punch, or the days off directly before it.
 getDayRecord(employeeId, date)            // -> DayRecord, or null for an unknown employee or a date without data
 getSummaries({ from, to, department, category })          // -> Summary[], one per date that has data
 getEmployeeSummaries({ from, to, department, category, employeeIds })   // -> EmployeeSummary[], people active and joined by `to`
@@ -445,7 +446,7 @@ Rules: every route has an access check, also when the menu hides it. Every chang
 - `npm run seed` fills an empty database for today; `-- --reset` replaces it. Core data comes from `server/src/seed`. Parts fill in their own hooks, run in this order: `integration/seed.js` (D), `audit/seed.js` (A), `notifications/seed.js` (D), `payroll/seed.js` (E). Each gets `{ today, now }`.
 - **Answer key.** `server/test/fixtures/golden-*.json` holds what the prototype's own code calculates on 2026-12-29 at 03:40 PM. Engines must reproduce it. Never edit these files; `npm run golden` recreates them.
 - `server/test/helpers.js`: `useDatabase()` gives each test file its own database at that moment; `await as('hr')` gives a signed-in caller. `client/src/test/render.jsx`: `renderPage()` with a fake server. `client/e2e/lib.mjs`: real Chrome.
-- Until C is merged, `attendance/service.js` answers from a stand-in with the prototype's figures. It works in tests, the seed, the API and the browser for the demo day 2026-12-29, so nobody needs `vi.mock`. No stand-in of the engine and no `StubPage` may remain after phase 2.
+- No stand-in of the engine and no `StubPage` may remain after phase 2.
 - Each part tests at least: every endpoint for a role that may and a role that may not use it; department scope; validation; the figures against the answer key.
 
 ## 10. Differences from the prototype

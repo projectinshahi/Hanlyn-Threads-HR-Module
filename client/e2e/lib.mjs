@@ -33,6 +33,8 @@ export async function start({ today = '2026-12-29' } = {}) {
       await page.goto(url + path); await page.waitForLoadState('networkidle');
       return page;
     },
+    /** Pages left open keep refreshing, and their errors would be blamed on the next file. */
+    async closePages() { await Promise.all(browser.contexts().map((c) => c.close())); },
     async stop() { await browser.close(); server.closeAllConnections(); await new Promise((r) => server.close(r)); await mongoose.connection.dropDatabase(); await mongoose.disconnect(); },
   };
 }

@@ -1,5 +1,4 @@
 /** Pieces the attendance pages share. */
-import { useEffect, useRef, useState } from 'react';
 import { fmtDate, fmtDur, fmtMonthShort } from '@mrg/shared';
 import { Button, DateInput, DepartmentSelect, Person, SearchInput, Select, useModal } from '../../components/index.js';
 import { useApp } from '../../app/AppContext.jsx';
@@ -12,16 +11,7 @@ export const matchesPerson = (q) => (r) => matches(q, r.employee.name, r.employe
 /** Today's figures move, so pages that include today refresh by themselves. */
 export const useLive = (to) => ({ refetchInterval: to >= useApp().clock.date ? LIVE_MS : false });
 
-/** Keeps its own text: the address follows a moment later, and letters typed in between would be lost. */
-export function EmployeeSearch({ f, setF }) {
-  const [text, setText] = useState(f.q); const sent = useRef([]); // values on their way to the address
-  useEffect(() => {
-    const i = sent.current.indexOf(f.q);
-    if (i < 0) setText(f.q); // changed by a link or the back button
-    sent.current = sent.current.slice(i + 1);
-  }, [f.q]);
-  return <SearchInput value={text} onChange={(q) => { sent.current.push(q); setText(q); setF({ q }); }} placeholder="Employee name or ID" />;
-}
+export const EmployeeSearch = ({ f, setF }) => <SearchInput value={f.q} onChange={(q) => setF({ q })} placeholder="Employee name or ID" />;
 export const RangeFilters = ({ f, setF }) => <>
   <DateInput label="From date" value={f.from} onChange={(from) => setF({ from })} /><span className="muted">to</span><DateInput label="To date" value={f.to} onChange={(to) => setF({ to })} />
   <EmployeeSearch f={f} setF={setF} /><DepartmentSelect value={f.department} onChange={(department) => setF({ department })} /></>;

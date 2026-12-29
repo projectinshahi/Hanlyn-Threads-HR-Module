@@ -62,6 +62,7 @@ async function flows(app, check) {
   await dialog.getByLabel('Full Name').fill('Zubin Browser'); await dialog.getByLabel('Email').fill('zubin@mrgarments.com'); await dialog.getByLabel('Phone Number').fill('98765 43210');
   await dialog.getByLabel('Department').selectOption('HR'); await dialog.getByLabel('Designation').fill('HR Assistant'); await dialog.getByRole('button', { name: 'Add employee' }).click(); await toast('Zubin Browser added');
   await page.getByPlaceholder('Search name, ID or device ID').fill('zubin'); await page.getByText('1 of 253').waitFor();
+  const search = page.getByPlaceholder('Search name, ID or device ID'); await search.fill(''); await search.pressSequentially('zubin browser'); await page.getByText('1 of 253').waitFor(); check('fast typing keeps every letter', await search.inputValue() === 'zubin browser', await search.inputValue());
   await page.getByLabel('Edit Zubin Browser').click(); await dialog.getByLabel('Designation').fill('HR Executive'); await dialog.getByRole('button', { name: 'Save changes' }).click(); await toast('Employee updated');
   await page.locator('tbody').getByText('HR Executive').waitFor();
   await page.getByLabel('Deactivate Zubin Browser').click(); await dialog.getByRole('button', { name: 'Deactivate' }).click(); await toast('Zubin Browser deactivated'); await page.getByText('No employees found').waitFor();

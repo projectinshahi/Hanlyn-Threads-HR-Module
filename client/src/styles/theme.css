@@ -214,7 +214,8 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px}
 .cal .d .n{font-weight:600;font-size:13px}
 .cal .d .s{font-size:11.5px;line-height:1.35}
 .cal .d.today{box-shadow:inset 0 0 0 2px var(--blue)}
-.cs-Present{background:var(--green-s)}.cs-Absent{background:var(--red-s)}.cs-Leave{background:var(--purple-s)}.cs-Holiday,.cs-Off{background:var(--grey-s)}.cs-Incomplete{background:var(--orange-s)}.cs-Late{background:var(--orange-s)}
+/* doubled so they win over .cal .d */
+.cs-Present.cs-Present{background:var(--green-s)}.cs-Absent.cs-Absent{background:var(--red-s)}.cs-Leave.cs-Leave{background:var(--purple-s)}.cs-Holiday.cs-Holiday,.cs-Off.cs-Off{background:var(--grey-s)}.cs-Incomplete.cs-Incomplete{background:var(--orange-s)}.cs-Late.cs-Late{background:var(--orange-s)}
 
 /* Modal & toast */
 .mback{position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;place-items:center;z-index:100;padding:16px;animation:fi .15s}

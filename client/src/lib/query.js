@@ -2,14 +2,20 @@ import { QueryClient, useMutation, useQuery, useQueryClient, keepPreviousData } 
 import { api } from './api.js';
 import { toast } from '../components/Toast.jsx';
 
+/** The server understood and said no: asking the same thing again will not help. */
+const refused = (e) => e?.status >= 400 && e.status < 500;
+
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: false, retry: (n, e) => n < 2 && !(e.status >= 400 && e.status < 500) } },
+  defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: false, retry: (n, e) => n < 2 && !refused(e) } },
 });
 /** How often live screens refresh. */
 export const LIVE_MS = 15_000;
 
-/** useApi('/attendance/daily', { date }) — keeps the old rows on screen while new ones load. */
-export const useApi = (path, params, options = {}) => useQuery({ queryKey: [path, params || {}], queryFn: () => api.get(path, params), placeholderData: keepPreviousData, ...options });
+/** useApi('/attendance/daily', { date }) — keeps the old rows on screen while new ones load. A refused request is not refreshed on a timer. */
+export const useApi = (path, params, { refetchInterval = false, ...options } = {}) => useQuery({
+  queryKey: [path, params || {}], queryFn: () => api.get(path, params), placeholderData: keepPreviousData, ...options,
+  refetchInterval: (q) => (refused(q.state.error) ? false : refetchInterval),
+});
 
 /**
  * const save = useAction((body) => api.post('/employees', body), { success: 'Employee added', onSuccess })
