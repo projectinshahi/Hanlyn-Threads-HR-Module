@@ -1,0 +1,14 @@
+.kv.four{grid-template-columns:repeat(4,minmax(0,auto));gap:4px 18px}
+.cstep div div b{display:inline}
+.pay-tabs .tabs button{flex:none}
+@media(max-width:720px){.kv.four{grid-template-columns:repeat(2,minmax(0,auto))}}
+/* Prints only the payslip, in light colours, whatever theme is on. The class is set while printing. */
+@media print{
+body.print-slip{background:#fff}
+body.print-slip *{visibility:hidden}
+body.print-slip .slip,body.print-slip .slip *{visibility:visible}
+body.print-slip .shell,body.print-slip .toasts{display:none}
+body.print-slip .mback,body.print-slip .modal,body.print-slip .mb2{position:static;display:block;overflow:visible;max-height:none;max-width:none;width:auto;padding:0;margin:0;border:0;box-shadow:none;background:none;animation:none}
+body.print-slip .mh,body.print-slip .mf{display:none}
+body.print-slip .slip{--card:#fff;--card2:#f6f7f9;--ink:#0f1b33;--ink2:#3b465c;--muted:#5b667c;--line:#d9dee7;--line2:#e8ebf1;--green-s:#e8f7ee;--green-t:#11793a;color:#0f1b33;border:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
