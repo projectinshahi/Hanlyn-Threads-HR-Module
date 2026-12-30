@@ -271,8 +271,6 @@ table.t{width:100%;border-collapse:collapse;font-size:13.5px}
 .pw button{position:absolute;right:4px;top:3px;width:32px;height:32px;border:0;background:none;cursor:pointer;color:var(--muted);display:grid;place-items:center}
 .alert{padding:10px 12px;border-radius:9px;font-size:13px;display:flex;gap:8px;align-items:flex-start}
 .alert.e{background:var(--red-s);color:var(--red-t)}.alert.s{background:var(--green-s);color:var(--green-t)}.alert.i{background:var(--blue-s);color:var(--blue-t)}
-.demo{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--ink2)}
-.demo code{background:var(--grey-s);padding:1px 5px;border-radius:5px;font-size:12px}
 .scrim{display:none}
 
 /* Responsive */

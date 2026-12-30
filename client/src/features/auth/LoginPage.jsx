@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { Button, Checkbox, Field, Icon, toast } from '../../components/index.js';
 import { api } from '../../lib/api.js';
 import { LoginAlert, LoginFrame } from './LoginFrame.jsx';
-import { useApi } from '../../lib/query.js';
 import { rememberEmail, rememberedEmail } from './rememberedEmail.js';
 
 /** message: why the user was signed out, or ''. Calls onSignedIn() after POST /auth/login succeeds. */
@@ -14,7 +13,7 @@ export function LoginPage({ message, onSignedIn }) {
 }
 
 function LoginForm({ message, onForgot, onSignedIn }) {
-  const demo = useApi('/auth/login-info').data?.demo; const navigate = useNavigate();
+  const navigate = useNavigate();
   const [email, setEmail] = useState(rememberedEmail); const [password, setPassword] = useState(''); const [remember, setRemember] = useState(!!rememberedEmail());
   const [show, setShow] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const passwordBox = useRef(null); const emailBox = useRef(null);
   useEffect(() => { (emailBox.current.value ? passwordBox : emailBox).current.focus(); }, []);
@@ -35,11 +34,10 @@ function LoginForm({ message, onForgot, onSignedIn }) {
   };
   return <form noValidate onSubmit={submit}><div><span className="logo" style={{ marginBottom: 14 }}>MR</span><h1>Sign in</h1><p className="muted" style={{ margin: '6px 0 0' }}>Attendance & Workforce Monitoring</p></div>
     {error?.message && !Object.keys(fields).length && <LoginAlert tone="e">{error.message}</LoginAlert>}{message && !error && <LoginAlert tone="i">{message}</LoginAlert>}
-    <Field label="Email or username" error={fields.email}>{(p) => <input {...p} ref={emailBox} autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={demo ? 'admin@mrgarments.com' : 'name@mrgarments.com'} />}</Field>
+    <Field label="Email or username" error={fields.email}>{(p) => <input {...p} ref={emailBox} autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@mrgarments.com" />}</Field>
     <Field label="Password" error={fields.password}>{(p) => <div className="pw"><input {...p} ref={passwordBox} type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /><button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'}><Icon n={show ? 'eyeoff' : 'eye'} /></button></div>}</Field>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><Checkbox label="Remember me" checked={remember} onChange={(e) => setRemember(e.target.checked)} /><button type="button" className="linkbtn" onClick={onForgot}>Forgot password?</button></div>
-    <Button kind="pri" type="submit" style={{ height: 44 }} busy={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
-    {demo && <div className="demo"><b>Demo access (prototype only)</b><br />Admin: <code>admin@mrgarments.com</code> / <code>Admin@123</code><br /><span className="muted">Other role logins are listed in User Management.</span></div>}</form>;
+    <Button kind="pri" type="submit" style={{ height: 44 }} busy={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button></form>;
 }
 
 function ForgotForm({ onBack }) {
