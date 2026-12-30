@@ -14,7 +14,7 @@ describe('login', () => {
   it('asks for what is missing, shows server errors, then signs in and remembers the email', async () => {
     let right = false;
     const { calls, onSignedIn } = show({ 'POST /auth/login': () => (right ? { user: { name: 'Hema', email: 'hr@mrgarments.com' } } : fail(401, { code: 'UNAUTHENTICATED', message: 'Incorrect email or password. Please try again.' })) }, { message: 'Your session expired. Please sign in again.' });
-    await screen.findByText('Admin@123'); screen.getByText('Your session expired. Please sign in again.');
+    await screen.findByText('Live office presence'); expect(screen.queryByText(/Admin@123|Demo access/)).toBeNull(); screen.getByText('Your session expired. Please sign in again.');
     press('Sign in'); screen.getByText('Enter your email or username'); screen.getByText('Enter your password'); expect(calls.some((c) => c.method === 'POST')).toBe(false);
     type('Email or username', 'hr'); type('Password', 'wrong'); press('Sign in'); expect((await screen.findByRole('alert')).textContent).toBe('Incorrect email or password. Please try again.');
     right = true; type('Password', 'Hr@12345'); fireEvent.click(screen.getByLabelText('Remember me')); press('Sign in'); await screen.findByText('Welcome back, Hema');
@@ -26,8 +26,8 @@ describe('login', () => {
     press('Forgot password?'); type('Email', 'nope'); press('Send reset link'); await screen.findByText('Enter a valid email address');
     type('Email', 'a@b.co'); press('Send reset link'); await screen.findByText('Sent to a@b.co'); press('Back to sign in'); screen.getByLabelText('Password');
   });
-  it('shows no demo password or figures outside demo mode', async () => {
-    show({ 'GET /auth/login-info': { demo: false } }); await screen.findByText('© MR Garments'); expect(screen.queryByText(/Admin@123/)).toBeNull(); expect(screen.queryByText('Live office presence')).toBeNull();
+  it('shows no demo figures outside demo mode', async () => {
+    show({ 'GET /auth/login-info': { demo: false } }); await screen.findByText('© MR Garments'); expect(screen.queryByText('Live office presence')).toBeNull();
   });
 });
 
